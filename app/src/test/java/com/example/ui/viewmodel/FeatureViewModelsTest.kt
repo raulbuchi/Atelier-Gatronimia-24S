@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import android.app.Application
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.example.core.media.MepPhotoStore
 import com.example.core.session.CourseSession
 import com.example.core.session.UserMessages
 import com.example.core.timers.TimerAlarmScheduler
@@ -26,6 +27,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -75,7 +77,7 @@ class FeatureViewModelsTest {
     fun kitchen_followsWeekSelectedInAnotherTab_andWeekIsPersisted() = runTest {
         val session = CourseSession(repo, backgroundScope)
         val course = CourseViewModel(repo, session, coordinator(), messages)
-        val kitchen = KitchenViewModel(repo, session, coordinator(), messages)
+        val kitchen = KitchenViewModel(repo, session, coordinator(), messages, MepPhotoStore(app))
 
         course.selectWeek(8)
 
@@ -84,6 +86,46 @@ class FeatureViewModelsTest {
         assertEquals(8, kitchen.selectedWeekNumber.value)
         val saved = awaitReal { repo.courseProgress.first { it?.focusedWeekNumber == 8 } }
         assertEquals(8, saved?.focusedWeekNumber)
+    }
+
+    @Test
+    fun mepCriterion_requiresBlock8_soTheStarterSheetDoesNotCount() = runTest {
+        val session = CourseSession(repo, backgroundScope)
+        val course = CourseViewModel(repo, session, coordinator(), messages)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { course.courseProgress.collect {} }
+
+        val starter = com.example.data.local.MepSheetEntity(recipeId = "custom_mep_1", weekNumber = 2)
+        repo.saveMepComplete(starter, emptyList())
+        awaitReal { repo.mepSheets.first { it.isNotEmpty() } }
+        awaitReal { course.courseProgress.first { it.week(2) != null } }
+        assertFalse("ficha sem Bloco 8 não conta", course.courseProgress.value.week(2)!!.mepSheetDone)
+
+        repo.saveMepComplete(starter.copy(block8Selbstkontrolle = "Erkenntnisse: selagem em 2 lotes."), emptyList())
+        assertTrue(awaitReal { course.courseProgress.first { it.week(2)?.mepSheetDone == true } }.week(2)!!.mepSheetDone)
+    }
+
+    @Test
+    fun regeneratingShopping_preservesPurchasedMarksAndDates() = runTest {
+        val session = CourseSession(repo, backgroundScope)
+        val pantry = PantryViewModel(repo, session, messages)
+        pantry.generateShoppingForWeek(8, 1.0)
+        val first = awaitReal { repo.shoppingItems.first { list -> list.any { it.weekNumber == 8 } } }
+            .filter { it.weekNumber == 8 }
+        val marked = first.first()
+        repo.upsertShoppingItem(marked.copy(isPurchased = true, batchDate = "Lote 42", expiryDate = "05/12"))
+        awaitReal { repo.shoppingItems.first { list -> list.any { it.isPurchased } } }
+
+        pantry.generateShoppingForWeek(8, 2.0)
+        val regenerated = awaitReal {
+            repo.shoppingItems.first { list ->
+                list.filter { it.weekNumber == 8 }.let { w -> w.size == first.size && w.any { it.netQuantityPl > marked.netQuantityPl * 1.5 } }
+            }
+        }.filter { it.weekNumber == 8 }
+        val same = regenerated.single { it.ingredientName == marked.ingredientName && it.sector == marked.sector && it.unit == marked.unit }
+        assertTrue(same.isPurchased)
+        assertEquals("Lote 42", same.batchDate)
+        assertEquals("05/12", same.expiryDate)
+        assertEquals(marked.netQuantityPl * 2, same.netQuantityPl, 0.001)
     }
 
     @Test

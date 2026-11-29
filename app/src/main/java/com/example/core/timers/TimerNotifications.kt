@@ -20,7 +20,8 @@ data class RunningTimerInfo(val label: String, val endsAtEpochMs: Long)
 /** Textos em pt-BR de cada transição (usados na notificação e no aviso dentro do app). */
 fun TimerTransition.title(): String = when (this) {
     is TimerTransition.StudyPhaseAdvanced -> "Semana S${"%02d".format(weekNumber)} • nova fase do estudo"
-    is TimerTransition.StudyBlockCompleted -> "Bloco de estudo de 80 min concluído"
+    is TimerTransition.StudyBlockCompleted ->
+        if (counted) "Bloco de estudo de 80 min concluído" else "Bloco de estudo encerrado (não contabilizado)"
     is TimerTransition.KitchenTimerFinished -> "Cronômetro concluído"
 }
 
@@ -28,7 +29,12 @@ fun TimerTransition.body(): String = when (this) {
     is TimerTransition.StudyPhaseAdvanced ->
         "Agora: ${TimerMath.STUDY_PHASE_LABELS.getOrElse(newPhaseIndex) { "" }}"
     is TimerTransition.StudyBlockCompleted ->
-        "Semana S${"%02d".format(weekNumber)}: registre a síntese e a autoavaliação."
+        if (counted) {
+            "Semana S${"%02d".format(weekNumber)}: registre a síntese e a autoavaliação."
+        } else {
+            "Semana S${"%02d".format(weekNumber)}: $studiedMinutes min cronometrados — o bloco conta a partir de " +
+                "${TimerMath.STUDY_MIN_COUNTED_SECONDS / 60} min."
+        }
     is TimerTransition.KitchenTimerFinished -> label
 }
 

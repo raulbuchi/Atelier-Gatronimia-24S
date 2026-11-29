@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 private const val TAG = "OfflinePodcastPlayer"
 private const val POSITION_POLL_MS = 500L
@@ -95,6 +97,10 @@ class OfflinePodcastPlayer(context: Context) {
     private var lastCheckpointSaveRealtimeMs: Long = 0L
     private var pausedByTransientFocusLoss: Boolean = false
     private var focusRequest: AudioFocusRequest? = null
+
+    /** Preparação do MediaPlayer fora da main thread; [prepareGeneration] só é lido/escrito na main. */
+    private val prepareExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private var prepareGeneration = 0
 
     private val audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
         mainHandler.post {
@@ -221,19 +227,54 @@ class OfflinePodcastPlayer(context: Context) {
         stopTicker()
         releaseMediaPlayer()
 
-        try {
-            val mp = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
+        // setDataSource/prepare (e a cópia de fallback de ~13 MB) rodam fora da main thread;
+        // a geração descarta preparos superados por outra troca de episódio, stop() ou release().
+        val generation = ++prepareGeneration
+        _state.update { it.copy(activeEpisodeId = episode.id, isPlaying = false, isPaused = false, errorMessage = null) }
+        prepareExecutor.execute {
+            val prepared = runCatching {
+                MediaPlayer().also { mp ->
+                    try {
+                        mp.setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
+                        setAssetDataSource(mp, episode)
+                        mp.prepare()
+                    } catch (e: Exception) {
+                        runCatching { mp.release() }
+                        throw e
+                    }
+                }
             }
+            mainHandler.post {
+                if (generation != prepareGeneration) {
+                    prepared.getOrNull()?.let { runCatching { it.release() } }
+                    return@post
+                }
+                prepared
+                    .onSuccess { mp -> startPreparedEpisode(mp, episode, resumeFromSaved) }
+                    .onFailure { e -> onEpisodeLoadFailed(episode, e) }
+            }
+        }
+    }
 
-            setAssetDataSource(mp, episode)
-            mp.prepare()
-
+    /** Continuação de [playEpisode] na main thread, com o MediaPlayer já preparado. */
+    private fun startPreparedEpisode(mp: MediaPlayer, episode: CoursePodcastEpisode, resumeFromSaved: Boolean) {
+        try {
+            if (!requestAudioFocus()) {
+                runCatching { mp.release() }
+                _state.update {
+                    it.copy(
+                        isPlaying = false,
+                        isPaused = false,
+                        errorMessage = "O áudio está em uso por outro app (ex.: ligação). Tente novamente em instantes."
+                    )
+                }
+                return
+            }
             val duration = runCatching { mp.duration }.getOrDefault(0).coerceAtLeast(0)
             if (duration > 0) {
                 prefs.edit().putInt(KEY_DUR_PREFIX + episode.id, duration).apply()
@@ -289,7 +330,6 @@ class OfflinePodcastPlayer(context: Context) {
                 true
             }
 
-            requestAudioFocus()
             mp.start()
             mediaPlayer = mp
             lastCheckpointSaveRealtimeMs = android.os.SystemClock.elapsedRealtime()
@@ -310,17 +350,22 @@ class OfflinePodcastPlayer(context: Context) {
             }
             startTicker()
         } catch (e: Exception) {
-            Log.e(TAG, "Falha ao abrir episódio offline ${episode.assetPath}", e)
-            abandonAudioFocus()
-            releaseMediaPlayer()
-            _state.update {
-                it.copy(
-                    activeEpisodeId = episode.id,
-                    isPlaying = false,
-                    isPaused = false,
-                    errorMessage = "Não foi possível carregar o áudio offline: ${e.localizedMessage ?: "arquivo indisponível"}."
-                )
-            }
+            runCatching { mp.release() }
+            onEpisodeLoadFailed(episode, e)
+        }
+    }
+
+    private fun onEpisodeLoadFailed(episode: CoursePodcastEpisode, e: Throwable) {
+        Log.e(TAG, "Falha ao abrir episódio offline ${episode.assetPath}", e)
+        abandonAudioFocus()
+        releaseMediaPlayer()
+        _state.update {
+            it.copy(
+                activeEpisodeId = episode.id,
+                isPlaying = false,
+                isPaused = false,
+                errorMessage = "Não foi possível carregar o áudio offline: ${e.localizedMessage ?: "arquivo indisponível"}."
+            )
         }
     }
 
@@ -357,6 +402,7 @@ class OfflinePodcastPlayer(context: Context) {
 
     fun pause() {
         pausedByTransientFocusLoss = false
+        if (mediaPlayer == null) prepareGeneration++ // pausar durante o preparo cancela o início
         pause(abandonFocus = true)
     }
 
@@ -394,7 +440,12 @@ class OfflinePodcastPlayer(context: Context) {
         }
         onBeforeStart?.invoke()
         pausedByTransientFocusLoss = false
-        requestAudioFocus()
+        if (!requestAudioFocus()) {
+            _state.update {
+                it.copy(errorMessage = "O áudio está em uso por outro app (ex.: ligação). Tente novamente em instantes.")
+            }
+            return
+        }
         runCatching {
             val dur = mp.duration.coerceAtLeast(0)
             if (dur > 0 && mp.currentPosition >= dur - 500) {
@@ -419,6 +470,7 @@ class OfflinePodcastPlayer(context: Context) {
     }
 
     fun stop() {
+        prepareGeneration++ // cancela um preparo em andamento
         pausedByTransientFocusLoss = false
         stopTicker()
         abandonAudioFocus()
@@ -527,10 +579,12 @@ class OfflinePodcastPlayer(context: Context) {
     }
 
     fun release() {
+        prepareGeneration++
         saveCurrentPositionCheckpoint()
         stopTicker()
         abandonAudioFocus()
         releaseMediaPlayer()
+        prepareExecutor.shutdown()
     }
 
     private fun saveCurrentPositionCheckpoint() {
@@ -584,9 +638,10 @@ class OfflinePodcastPlayer(context: Context) {
         }
     }
 
-    private fun requestAudioFocus() {
-        val mgr = audioManager ?: return
-        runCatching {
+    /** Retorna false só quando o sistema nega o foco (ex.: ligação em curso). */
+    private fun requestAudioFocus(): Boolean {
+        val mgr = audioManager ?: return true
+        val result = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                     .setAudioAttributes(
@@ -607,7 +662,8 @@ class OfflinePodcastPlayer(context: Context) {
                     AudioManager.AUDIOFOCUS_GAIN
                 )
             }
-        }
+        }.getOrDefault(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+        return result != AudioManager.AUDIOFOCUS_REQUEST_FAILED
     }
 
     private fun abandonAudioFocus() {

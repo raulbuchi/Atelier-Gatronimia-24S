@@ -1,7 +1,5 @@
 package com.example.ui.screens
 
-import android.graphics.BitmapFactory
-import android.util.Base64
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -74,6 +72,7 @@ import com.example.ui.components.CourseProgressCard
 import com.example.ui.components.CoursePodcastPlayerCard
 import com.example.ui.components.KeepScreenOnEffect
 import com.example.ui.components.TagPill
+import com.example.ui.components.rememberBase64Bitmap
 import com.example.ui.components.formatSecondsMmSs
 import com.example.ui.theme.InfoBlue
 import com.example.ui.theme.InfoBlueBg
@@ -618,12 +617,7 @@ fun Dashboard24SScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         weekQuickPhotos.forEach { (caption, b64) ->
-                            val bmp = remember(b64) {
-                                runCatching {
-                                    val bytes = Base64.decode(b64, Base64.DEFAULT)
-                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                                }.getOrNull()
-                            }
+                            val bmp = rememberBase64Bitmap(b64).value
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                                 modifier = Modifier

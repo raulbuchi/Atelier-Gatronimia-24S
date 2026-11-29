@@ -6,7 +6,12 @@ import com.example.data.local.StudyTimerEntity
 /** Eventos produzidos quando um prazo é atingido (viram notificação e aviso na UI). */
 sealed interface TimerTransition {
     data class StudyPhaseAdvanced(val weekNumber: Int, val newPhaseIndex: Int) : TimerTransition
-    data class StudyBlockCompleted(val weekNumber: Int) : TimerTransition
+    /** Fim da Síntese; [counted] = atingiu o mínimo cronometrado e somou um bloco concluído. */
+    data class StudyBlockCompleted(
+        val weekNumber: Int,
+        val counted: Boolean = true,
+        val studiedMinutes: Int = 80
+    ) : TimerTransition
     data class KitchenTimerFinished(val id: String, val label: String) : TimerTransition
 }
 
@@ -31,6 +36,9 @@ object TimerMath {
         "5. Síntese (5 min)"
     )
     val STUDY_LAST_PHASE = STUDY_PHASE_DURATIONS_SEC.lastIndex
+
+    /** Mínimo efetivamente cronometrado para o bloco de 80 min contar como concluído (75%). */
+    const val STUDY_MIN_COUNTED_SECONDS = 60 * 60
 
     private fun ceilSeconds(ms: Long): Int = ((ms + 999) / 1000).toInt().coerceAtLeast(0)
 
@@ -60,26 +68,41 @@ object TimerMath {
         )
     }
 
+    /** Segundos já cronometrados no trecho em andamento (0 se pausado). */
+    private fun runningSegmentSeconds(t: StudyTimerEntity, nowMs: Long): Int =
+        if (t.isRunning) (t.remainingSeconds - studyRemainingSeconds(t, nowMs)).coerceAtLeast(0) else 0
+
+    /** Total cronometrado no bloco atual até [nowMs] (inclui o trecho em andamento). */
+    fun studiedSecondsIncludingCurrent(t: StudyTimerEntity, nowMs: Long): Int =
+        t.studiedSecondsInBlock + runningSegmentSeconds(t, nowMs)
+
     fun pauseStudy(t: StudyTimerEntity, nowMs: Long): StudyTimerEntity {
         if (!t.isRunning) return t
         return t.copy(
             isRunning = false,
             remainingSeconds = studyRemainingSeconds(t, nowMs),
             phaseEndsAtEpochMs = 0L,
+            studiedSecondsInBlock = studiedSecondsIncludingCurrent(t, nowMs),
             updatedAtEpochMs = nowMs
         )
     }
 
-    /** Pular para a próxima fase (pausado) ou reiniciar o bloco. Concluir a Síntese conta um bloco. */
+    /**
+     * Pular para a próxima fase (pausado) ou reiniciar o bloco. O tempo que faltava na fase pulada
+     * não é creditado; pular a Síntese encerra o bloco, que só conta com o mínimo cronometrado.
+     */
     fun skipOrResetStudy(t: StudyTimerEntity, resetAll: Boolean, nowMs: Long): StudyTimerEntity {
-        val nextPhase = if (resetAll) 0 else (t.currentPhaseIndex + 1) % STUDY_PHASE_DURATIONS_SEC.size
-        val completedInc = if (!resetAll && t.currentPhaseIndex == STUDY_LAST_PHASE) 1 else 0
+        val studied = studiedSecondsIncludingCurrent(t, nowMs)
+        val endsBlock = !resetAll && t.currentPhaseIndex >= STUDY_LAST_PHASE
+        val nextPhase = if (resetAll || endsBlock) 0 else t.currentPhaseIndex + 1
+        val counted = endsBlock && studied >= STUDY_MIN_COUNTED_SECONDS
         return t.copy(
             currentPhaseIndex = nextPhase,
             remainingSeconds = STUDY_PHASE_DURATIONS_SEC[nextPhase],
             isRunning = false,
             phaseEndsAtEpochMs = 0L,
-            completedBlocksCount = t.completedBlocksCount + completedInc,
+            completedBlocksCount = t.completedBlocksCount + if (counted) 1 else 0,
+            studiedSecondsInBlock = if (resetAll || endsBlock) 0 else studied,
             updatedAtEpochMs = nowMs
         )
     }
@@ -92,16 +115,22 @@ object TimerMath {
         val transitions = mutableListOf<TimerTransition>()
         var phase = t.currentPhaseIndex.coerceIn(0, STUDY_LAST_PHASE)
         var endsAt = t.phaseEndsAtEpochMs
+        // Cada fase vencida credita o trecho integral (do início do trecho até o prazo).
+        var studied = t.studiedSecondsInBlock
+        var segmentSeconds = t.remainingSeconds
         while (nowMs >= endsAt) {
+            studied += segmentSeconds
             if (phase >= STUDY_LAST_PHASE) {
-                transitions += TimerTransition.StudyBlockCompleted(t.weekNumber)
+                val counted = studied >= STUDY_MIN_COUNTED_SECONDS
+                transitions += TimerTransition.StudyBlockCompleted(t.weekNumber, counted, studied / 60)
                 return Resolved(
                     t.copy(
                         currentPhaseIndex = 0,
                         remainingSeconds = STUDY_PHASE_DURATIONS_SEC[0],
                         isRunning = false,
                         phaseEndsAtEpochMs = 0L,
-                        completedBlocksCount = t.completedBlocksCount + 1,
+                        completedBlocksCount = t.completedBlocksCount + if (counted) 1 else 0,
+                        studiedSecondsInBlock = 0,
                         updatedAtEpochMs = nowMs
                     ),
                     transitions
@@ -109,13 +138,15 @@ object TimerMath {
             }
             phase += 1
             transitions += TimerTransition.StudyPhaseAdvanced(t.weekNumber, phase)
-            endsAt += STUDY_PHASE_DURATIONS_SEC[phase] * 1000L
+            segmentSeconds = STUDY_PHASE_DURATIONS_SEC[phase]
+            endsAt += segmentSeconds * 1000L
         }
         return Resolved(
             t.copy(
                 currentPhaseIndex = phase,
-                remainingSeconds = STUDY_PHASE_DURATIONS_SEC[phase],
+                remainingSeconds = segmentSeconds,
                 phaseEndsAtEpochMs = endsAt,
+                studiedSecondsInBlock = studied,
                 updatedAtEpochMs = nowMs
             ),
             transitions

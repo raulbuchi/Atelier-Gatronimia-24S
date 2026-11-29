@@ -19,7 +19,12 @@ data class StudyTimerEntity(
     val isRunning: Boolean = false,
     val completedBlocksCount: Int = 0,
     val updatedAtEpochMs: Long = System.currentTimeMillis(),
-    @ColumnInfo(defaultValue = "0") val phaseEndsAtEpochMs: Long = 0L
+    @ColumnInfo(defaultValue = "0") val phaseEndsAtEpochMs: Long = 0L,
+    /**
+     * Segundos efetivamente cronometrados no bloco atual (exclui o trecho em andamento e as fases
+     * puladas). O bloco só conta como concluído com o mínimo de `TimerMath.STUDY_MIN_COUNTED_SECONDS`.
+     */
+    @ColumnInfo(defaultValue = "0") val studiedSecondsInBlock: Int = 0
 )
 
 /**

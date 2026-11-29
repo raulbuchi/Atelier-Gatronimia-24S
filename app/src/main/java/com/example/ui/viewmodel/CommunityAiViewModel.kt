@@ -21,6 +21,8 @@ import com.example.data.remote.PostComment
 import com.example.data.remote.UserProfile
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,6 +35,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 private const val TAG = "CommunityAiVM"
+private const val MAX_FULL_MEDIA_CACHE = 3
 
 sealed interface StreamUiState<out T> {
     data object Loading : StreamUiState<Nothing>
@@ -224,8 +227,7 @@ class CommunityAiViewModel(
                             thumbnailBase64 = payload.thumbnailBase64,
                             localPhotoUri = payload.localUriString
                         )
-                        _loadedFullMediaCache.value =
-                            _loadedFullMediaCache.value + (localOnlyLink.mediaId to payload.fullBitmap)
+                        cacheFullMedia(localOnlyLink.mediaId, payload.fullBitmap)
                         _isSyncingMepPhoto.value = false
                         onLinked(payload.localUriString, localOnlyLink)
                         _feedbackMessage.value =
@@ -245,8 +247,7 @@ class CommunityAiViewModel(
                             imageHeight = payload.height,
                             localPhotoUri = payload.localUriString
                         ).onSuccess { cloudLink ->
-                            _loadedFullMediaCache.value =
-                                _loadedFullMediaCache.value + (cloudLink.mediaId to payload.fullBitmap)
+                            cacheFullMedia(cloudLink.mediaId, payload.fullBitmap)
                             _isSyncingMepPhoto.value = false
                             onLinked(payload.localUriString, cloudLink)
                             _feedbackMessage.value =
@@ -286,7 +287,7 @@ class CommunityAiViewModel(
             }
             if (isAuthenticated && cloudMediaId.isNotBlank() && !cloudMediaId.startsWith("local_")) {
                 val media = communityRepo.getFullMedia(cloudMediaId).getOrNull()
-                val bmp = media?.imageBase64?.let { MediaCompressor.decodeBase64ToBitmap(it) }
+                val bmp = media?.imageBase64?.let { decodeOffMain(it) }
                 if (media != null && bmp != null) {
                     _selectedImagePayload.value = CompressedMediaPayload(
                         fullBitmap = bmp,
@@ -510,12 +511,9 @@ class CommunityAiViewModel(
         if (!isAuthenticated || postId.startsWith("local_")) return
         if (_loadedFullMediaCache.value.containsKey(postId)) return
         viewModelScope.launch {
-            communityRepo.getFullMedia(postId).onSuccess { media: PortfolioMedia? ->
-                val bmp = media?.imageBase64?.let { MediaCompressor.decodeBase64ToBitmap(it) }
-                if (bmp != null) {
-                    _loadedFullMediaCache.value = _loadedFullMediaCache.value + (postId to bmp)
-                }
-            }
+            val media: PortfolioMedia? = communityRepo.getFullMedia(postId).getOrNull()
+            val bmp = media?.imageBase64?.let { decodeOffMain(it) }
+            if (bmp != null) cacheFullMedia(postId, bmp)
         }
     }
 
@@ -523,11 +521,9 @@ class CommunityAiViewModel(
         viewModelScope.launch {
             val fullBmp = _loadedFullMediaCache.value[post.id]
                 ?: (if (isAuthenticated) {
-                    communityRepo.getFullMedia(post.id).getOrNull()?.imageBase64?.let {
-                        MediaCompressor.decodeBase64ToBitmap(it)
-                    }
+                    communityRepo.getFullMedia(post.id).getOrNull()?.imageBase64?.let { decodeOffMain(it) }
                 } else null)
-                ?: MediaCompressor.decodeBase64ToBitmap(post.thumbnailBase64)
+                ?: decodeOffMain(post.thumbnailBase64)
 
             ShareableCardGenerator.exportAndShareCard(
                 context = context,
@@ -544,6 +540,22 @@ class CommunityAiViewModel(
                 _feedbackMessage.value = "Falha ao gerar Cartão Técnico: ${err.localizedMessage}"
             }
         }
+    }
+
+    /** Base64 de foto em alta (até ~600 KB) decodificado fora da main thread. */
+    private suspend fun decodeOffMain(base64: String): Bitmap? =
+        withContext(Dispatchers.Default) { MediaCompressor.decodeBase64ToBitmap(base64) }
+
+    /**
+     * Cache das fotos em alta resolução abertas no Mural, limitado a [MAX_FULL_MEDIA_CACHE]
+     * itens (cada uma pode ocupar dezenas de MB decodificada); descarta a mais antiga.
+     */
+    private fun cacheFullMedia(key: String, bitmap: Bitmap) {
+        val updated = LinkedHashMap(_loadedFullMediaCache.value)
+        updated.remove(key)
+        updated[key] = bitmap
+        while (updated.size > MAX_FULL_MEDIA_CACHE) updated.remove(updated.keys.first())
+        _loadedFullMediaCache.value = updated
     }
 
     fun clearFeedbackMessage() {

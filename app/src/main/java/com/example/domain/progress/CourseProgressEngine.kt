@@ -4,8 +4,8 @@ import com.example.domain.model.CourseWeek
 
 /**
  * Progresso de uma semana do curso, derivado dos 4 critérios de conclusão:
- * 1. Bloco de estudo de 80 min concluído;
- * 2. Ficha Técnica MEP salva para a semana (ou para uma receita prática da semana);
+ * 1. Bloco de estudo de 80 min concluído (≥ 60 min efetivamente cronometrados — ver TimerMath);
+ * 2. Ficha Técnica MEP concluída (Bloco 8 preenchido) para a semana ou uma receita prática dela;
  * 3. Flashcards SM-2 da semana revisados ao menos uma vez;
  * 4. Autoavaliação de bancada (Selbstkontrolle) registrada.
  *

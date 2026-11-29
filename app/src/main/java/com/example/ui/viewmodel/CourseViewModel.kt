@@ -63,11 +63,14 @@ class CourseViewModel(
         localRepo.mepSheets,
         localRepo.sm2Progress
     ) { progress, timers, sheets, sm2 ->
+        // Só conta a ficha que o aluno de fato fechou: Bloco 8 (Selbstkontrolle) preenchido.
+        // A ficha-modelo criada por "Nova Ficha" nasce com o Bloco 8 vazio e não cumpre o critério.
+        val completedSheets = sheets.filter { it.block8Selbstkontrolle.isNotBlank() }
         ProgressSources(
             startEpochDay = progress?.startEpochDay,
             completedBlocksByWeek = timers.associate { it.weekNumber to it.completedBlocksCount },
-            mepSheetWeeks = sheets.map { it.weekNumber }.toSet(),
-            mepSheetRecipeIds = sheets.map { it.recipeId }.toSet(),
+            mepSheetWeeks = completedSheets.map { it.weekNumber }.toSet(),
+            mepSheetRecipeIds = completedSheets.map { it.recipeId }.toSet(),
             reviewedFlashcardIds = sm2.filter { it.lastGrade >= 0 }.map { it.cardId }.toSet()
         )
     }
@@ -158,7 +161,20 @@ class CourseViewModel(
 
     fun advanceOrResetStudyPhase(weekNumber: Int, resetAll: Boolean = false) {
         viewModelScope.launch {
-            timerCoordinator.updateStudy(weekNumber) { t, now -> TimerMath.skipOrResetStudy(t, resetAll, now) }
+            var blockEndMessage: String? = null
+            timerCoordinator.updateStudy(weekNumber) { t, now ->
+                if (!resetAll && t.currentPhaseIndex >= TimerMath.STUDY_LAST_PHASE) {
+                    val studiedMin = TimerMath.studiedSecondsIncludingCurrent(t, now) / 60
+                    val minMin = TimerMath.STUDY_MIN_COUNTED_SECONDS / 60
+                    blockEndMessage = if (studiedMin >= minMin) {
+                        "Bloco de 80 min da Semana $weekNumber concluído ($studiedMin min cronometrados)."
+                    } else {
+                        "Bloco encerrado sem contar: $studiedMin min cronometrados (mínimo $minMin min)."
+                    }
+                }
+                TimerMath.skipOrResetStudy(t, resetAll, now)
+            }
+            blockEndMessage?.let(messages::show)
         }
     }
 

@@ -2,6 +2,7 @@ package com.example.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.core.media.MepPhotoStore
 import com.example.core.session.CourseSession
 import com.example.core.session.UserMessages
 import com.example.core.timers.TimerCoordinator
@@ -68,7 +69,8 @@ class KitchenViewModel(
     private val localRepo: LocalKitchenRepository,
     private val session: CourseSession,
     private val timerCoordinator: TimerCoordinator,
-    private val messages: UserMessages
+    private val messages: UserMessages,
+    private val photoStore: MepPhotoStore
 ) : ViewModel() {
 
     companion object {
@@ -356,8 +358,10 @@ class KitchenViewModel(
     }
 
     fun deleteMepSheet(sheetId: String) {
+        val photoUri = mepSheetsMap.value[sheetId]?.localPhotoUri
         viewModelScope.launch {
             localRepo.deleteMepComplete(sheetId)
+            photoStore.delete(photoUri)
             if (_activeMepSheetId.value == sheetId) {
                 _activeMepSheetId.value = _selectedRecipeId.value
             }
@@ -410,7 +414,13 @@ class KitchenViewModel(
             cloudMediaId = cloudLink.mediaId,
             photoThumbnailBase64 = cloudLink.thumbnailBase64
         )
-        viewModelScope.launch { localRepo.saveMepComplete(updated, lines) }
+        viewModelScope.launch {
+            localRepo.saveMepComplete(updated, lines)
+            // Nova foto substitui a anterior: apaga o arquivo antigo para não acumular.
+            if (sheet.localPhotoUri.isNotBlank() && sheet.localPhotoUri != localPhotoUri) {
+                photoStore.delete(sheet.localPhotoUri)
+            }
+        }
     }
 
     fun syncCloudMepLinksIntoLocal(cloudLinks: List<MepSheetCloudLink>) {

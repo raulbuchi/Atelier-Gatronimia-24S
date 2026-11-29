@@ -59,10 +59,27 @@ class PantryViewModel(
             }
         }
         viewModelScope.launch {
-            localRepo.replaceWeekShopping(weekNumber, aggregated.values.toList())
-            messages.show("Requisição de compras da Semana $weekNumber gerada (PB = PL × FC • PVPS/PEPS).")
+            // Regerar (ex.: outro multiplicador de porções) atualiza as quantidades, mas preserva o
+            // que o aluno já marcou: "comprado" e as datas de lote/validade editadas.
+            val previous = localRepo.getShoppingForWeek(weekNumber).associateBy { it.mergeKey() }
+            var preserved = 0
+            val merged = aggregated.values.map { fresh ->
+                val old = previous[fresh.mergeKey()] ?: return@map fresh
+                preserved++
+                fresh.copy(isPurchased = old.isPurchased, batchDate = old.batchDate, expiryDate = old.expiryDate)
+            }
+            localRepo.replaceWeekShopping(weekNumber, merged)
+            messages.show(
+                if (preserved > 0) {
+                    "Lista da Semana $weekNumber atualizada (PB = PL × FC) — marcações e datas de $preserved itens preservadas."
+                } else {
+                    "Requisição de compras da Semana $weekNumber gerada (PB = PL × FC • PVPS/PEPS)."
+                }
+            )
         }
     }
+
+    private fun ShoppingFifoEntity.mergeKey() = "$sector|${ingredientName.lowercase()}|$unit"
 
     fun toggleShoppingPurchased(item: ShoppingFifoEntity) {
         viewModelScope.launch { localRepo.upsertShoppingItem(item.copy(isPurchased = !item.isPurchased)) }

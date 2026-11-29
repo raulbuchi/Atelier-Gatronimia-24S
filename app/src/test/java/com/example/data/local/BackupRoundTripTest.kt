@@ -67,6 +67,8 @@ class BackupRoundTripTest {
         assertFalse("restaurado pausado", timer.isRunning)
         assertEquals(0L, timer.phaseEndsAtEpochMs)
         assertEquals(300.0, timer.remainingSeconds.toDouble(), 2.0)
+        // Trecho em andamento (1800 s → ~300 s restantes) vira tempo cronometrado no backup.
+        assertEquals(1500.0, timer.studiedSecondsInBlock.toDouble(), 2.0)
 
         assertEquals(1, restoredTarget.getAllShoppingItemsOnce().size)
         assertEquals(1, restoredTarget.getAllWeekCompletionsOnce().size)

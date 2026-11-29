@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.core.media.MepPhotoStore
 import com.example.core.session.CourseSession
 import com.example.core.session.UserMessages
 import com.example.core.timers.TimerCoordinator
@@ -36,11 +37,12 @@ class AppContainer private constructor(context: Context) {
     val timerCoordinator = TimerCoordinator.get(appContext)
     val courseSession = CourseSession(localRepository, appScope)
     val userMessages = UserMessages()
+    val mepPhotoStore = MepPhotoStore(appContext)
 
     /** Fábrica única dos ViewModels locais (um `initializer` por classe). */
     val viewModelFactory: ViewModelProvider.Factory = viewModelFactory {
         initializer { CourseViewModel(localRepository, courseSession, timerCoordinator, userMessages) }
-        initializer { KitchenViewModel(localRepository, courseSession, timerCoordinator, userMessages) }
+        initializer { KitchenViewModel(localRepository, courseSession, timerCoordinator, userMessages, mepPhotoStore) }
         initializer { PantryViewModel(localRepository, courseSession, userMessages) }
         initializer { AssessmentViewModel(localRepository, courseSession, userMessages) }
         initializer { AppShellViewModel(localRepository, timerCoordinator, userMessages) }
@@ -49,6 +51,10 @@ class AppContainer private constructor(context: Context) {
     init {
         appScope.launch {
             timerCoordinator.transitions.collect { userMessages.show("${it.title()}: ${it.body()}") }
+        }
+        // Limpa fotos da câmera que nenhuma ficha referencia mais (só as com mais de 24 h).
+        appScope.launch {
+            runCatching { mepPhotoStore.sweepOrphans(localRepository.referencedMepPhotoUris()) }
         }
     }
 

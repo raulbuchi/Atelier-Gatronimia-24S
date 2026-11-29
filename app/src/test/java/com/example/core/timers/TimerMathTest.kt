@@ -67,13 +67,59 @@ class TimerMathTest {
     }
 
     @Test
-    fun study_skipFromLastPhaseCountsBlock() {
-        val atSynthesis = TimerMath.newStudyTimer(1, t0).copy(currentPhaseIndex = 4, remainingSeconds = 120)
+    fun study_skippingEveryPhase_doesNotCountBlock() {
+        var t = TimerMath.newStudyTimer(1, t0)
+        repeat(5) { t = TimerMath.skipOrResetStudy(t, resetAll = false, nowMs = t0) }
+        assertEquals(0, t.currentPhaseIndex)
+        assertEquals("pular as 5 fases não pode concluir o bloco", 0, t.completedBlocksCount)
+        assertEquals(0, t.studiedSecondsInBlock)
+    }
+
+    @Test
+    fun study_skippingSynthesisAfterEnoughStudy_countsBlock() {
+        // 75 min cronometrados (fases 1–4) e a Síntese pulada: conta.
+        val atSynthesis = TimerMath.newStudyTimer(1, t0)
+            .copy(currentPhaseIndex = 4, remainingSeconds = 300, studiedSecondsInBlock = 75 * 60)
         val skipped = TimerMath.skipOrResetStudy(atSynthesis, resetAll = false, nowMs = t0)
-        assertEquals(0, skipped.currentPhaseIndex)
         assertEquals(1, skipped.completedBlocksCount)
+        assertEquals(0, skipped.studiedSecondsInBlock)
+
         val reset = TimerMath.skipOrResetStudy(atSynthesis, resetAll = true, nowMs = t0)
         assertEquals(0, reset.completedBlocksCount)
+        assertEquals(0, reset.studiedSecondsInBlock)
+    }
+
+    @Test
+    fun study_pauseAndSkipCreditOnlyTimeActuallyRun() {
+        val running = TimerMath.startStudy(TimerMath.newStudyTimer(2, t0), t0)
+        val paused = TimerMath.pauseStudy(running, t0 + min(4))
+        assertEquals(4 * 60, paused.studiedSecondsInBlock)
+
+        // Retoma, estuda mais 1 min e pula: credita só o minuto rodado, não os 5 que faltavam.
+        val resumed = TimerMath.startStudy(paused, t0 + min(10))
+        val skipped = TimerMath.skipOrResetStudy(resumed, resetAll = false, nowMs = t0 + min(11))
+        assertEquals(1, skipped.currentPhaseIndex)
+        assertEquals(5 * 60, skipped.studiedSecondsInBlock)
+    }
+
+    @Test
+    fun study_naturalEndWithTooLittleStudy_endsBlockWithoutCounting() {
+        // Pula as fases 1–3 e cronometra só Treino (15) + Síntese (5) = 20 min.
+        var t = TimerMath.newStudyTimer(3, t0)
+        repeat(3) { t = TimerMath.skipOrResetStudy(t, resetAll = false, nowMs = t0) }
+        val running = TimerMath.startStudy(t, t0)
+        val r = TimerMath.resolveStudy(running, t0 + min(25))
+        assertFalse(r.value.isRunning)
+        assertEquals(0, r.value.completedBlocksCount)
+        assertEquals(TimerTransition.StudyBlockCompleted(3, counted = false, studiedMinutes = 20), r.transitions.last())
+    }
+
+    @Test
+    fun study_phaseAdvanceAccumulatesStudiedTime() {
+        val running = TimerMath.startStudy(TimerMath.newStudyTimer(4, t0), t0)
+        val r = TimerMath.resolveStudy(running, t0 + min(35)).value
+        assertEquals("Conceito (10) + Visualização (20) creditados", 30 * 60, r.studiedSecondsInBlock)
+        assertEquals(35 * 60, TimerMath.studiedSecondsIncludingCurrent(r, t0 + min(35)))
     }
 
     @Test

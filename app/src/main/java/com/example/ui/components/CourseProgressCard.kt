@@ -244,13 +244,13 @@ private fun WeekChecklist(
         CriterionRow(
             done = week.studyBlockDone,
             title = "Bloco de estudo de 80 min",
-            detail = "Use o cronômetro do bloco de estudo abaixo",
+            detail = "Use o cronômetro abaixo; só conta com pelo menos 60 min cronometrados",
             tag = "criterion_study_block"
         )
         CriterionRow(
             done = week.mepSheetDone,
-            title = "Ficha Técnica MEP salva",
-            detail = "Salve a ficha de uma receita da semana",
+            title = "Ficha Técnica MEP concluída",
+            detail = "Salve a ficha de uma receita da semana com o Bloco 8 (autoavaliação) preenchido",
             actionLabel = if (onOpenMepSheet != null) "Abrir" else null,
             onAction = onOpenMepSheet,
             tag = "criterion_mep_sheet"

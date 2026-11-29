@@ -29,6 +29,13 @@ class LocalKitchenRepository(private val dao: AtelierDao) {
         dao.clearShoppingForWeek(weekNumber)
         dao.insertShoppingItems(items)
     }
+
+    suspend fun getShoppingForWeek(weekNumber: Int): List<ShoppingFifoEntity> =
+        dao.getShoppingForWeekOnce(weekNumber)
+
+    /** URIs de fotos locais ainda referenciadas por alguma Ficha MEP (para a limpeza de órfãs). */
+    suspend fun referencedMepPhotoUris(): List<String> =
+        dao.getAllMepSheetsOnce().map { it.localPhotoUri }.filter { it.isNotBlank() }
     suspend fun deleteShoppingItem(id: Long) = dao.deleteShoppingItem(id)
     suspend fun upsertEquipment(entity: EquipmentOwnedEntity) = dao.upsertEquipmentOwned(entity)
     suspend fun upsertSelfEvaluation(entity: SelfEvalEntity) = dao.upsertSelfEvaluation(entity)
@@ -207,6 +214,10 @@ class LocalKitchenRepository(private val dao: AtelierDao) {
                     put("currentPhaseIndex", t.currentPhaseIndex)
                     put("remainingSeconds", remaining)
                     put("completedBlocksCount", t.completedBlocksCount)
+                    put(
+                        "studiedSecondsInBlock",
+                        t.studiedSecondsInBlock + if (t.isRunning) (t.remainingSeconds - remaining).coerceAtLeast(0) else 0
+                    )
                 }
             )
         }
@@ -390,7 +401,8 @@ class LocalKitchenRepository(private val dao: AtelierDao) {
                         remainingSeconds = o.optInt("remainingSeconds", 600).coerceAtLeast(0),
                         isRunning = false,
                         completedBlocksCount = o.optInt("completedBlocksCount", 0).coerceAtLeast(0),
-                        phaseEndsAtEpochMs = 0L
+                        phaseEndsAtEpochMs = 0L,
+                        studiedSecondsInBlock = o.optInt("studiedSecondsInBlock", 0).coerceAtLeast(0)
                     )
                 )
             }

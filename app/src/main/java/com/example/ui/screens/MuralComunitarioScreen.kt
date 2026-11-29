@@ -77,6 +77,7 @@ import com.example.data.remote.PortfolioPost
 import com.example.data.remote.PostComment
 import com.example.domain.model.RecipeSpec
 import com.example.ui.components.TagPill
+import com.example.ui.components.rememberBase64Bitmap
 import com.example.ui.theme.InfoBlue
 import com.example.ui.theme.InfoBlueBg
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -322,7 +323,10 @@ fun MuralComunitarioSection(
                 }
             }
 
-            filtered.forEach { post ->
+            // Paginação: o Mural fica dentro da rolagem da tela de Comunidade, então renderizamos
+            // os posts em lotes para limitar composição e memória (cada post traz miniatura + avatar).
+            var visibleCount by rememberSaveable(filtered) { mutableIntStateOf(MURAL_PAGE_SIZE) }
+            filtered.take(visibleCount).forEach { post ->
                 val isOwner = post.userId == currentUserId
                 MuralPostCard(
                     post = post,
@@ -336,9 +340,23 @@ fun MuralComunitarioSection(
                     onDelete = { onDeleteOwnPost(post) }
                 )
             }
+            val remaining = filtered.size - visibleCount
+            if (remaining > 0) {
+                OutlinedButton(
+                    onClick = { visibleCount += MURAL_PAGE_SIZE },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("mural_show_more")
+                ) {
+                    Text("Mostrar mais ($remaining restantes)", fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
+
+private const val MURAL_PAGE_SIZE = 10
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -353,12 +371,8 @@ fun MuralPostCard(
     onToggleVisibility: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val thumbBmp = remember(post.thumbnailBase64) {
-        MediaCompressor.decodeBase64ToBitmap(post.thumbnailBase64)
-    }
-    val authorAvatarBmp = remember(post.authorAvatarBase64) {
-        post.authorAvatarBase64?.let { MediaCompressor.decodeBase64ToBitmap(it) }
-    }
+    val thumbBmp = rememberBase64Bitmap(post.thumbnailBase64).value
+    val authorAvatarBmp = rememberBase64Bitmap(post.authorAvatarBase64).value
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -902,9 +916,8 @@ fun MuralPhotoZoomDialog(
     fullBitmap: Bitmap?,
     onDismiss: () -> Unit
 ) {
-    val bmp = fullBitmap ?: remember(post.thumbnailBase64) {
-        MediaCompressor.decodeBase64ToBitmap(post.thumbnailBase64)
-    }
+    val thumbBmp = rememberBase64Bitmap(if (fullBitmap == null) post.thumbnailBase64 else null).value
+    val bmp = fullBitmap ?: thumbBmp
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(post.recipeTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },

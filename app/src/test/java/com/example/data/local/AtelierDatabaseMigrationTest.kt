@@ -129,6 +129,27 @@ class AtelierDatabaseMigrationTest {
         db.close()
     }
 
+    @Test
+    fun migrate5To6_addsStudiedSecondsAndKeepsBlocks() {
+        val dbName = "migration-5-6.db"
+        helper.createDatabase(dbName, 5).apply {
+            execSQL(
+                "INSERT INTO study_timer_state (weekNumber, currentPhaseIndex, remainingSeconds, isRunning, " +
+                    "completedBlocksCount, updatedAtEpochMs, phaseEndsAtEpochMs) VALUES (9, 2, 1500, 0, 4, 1, 0)"
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 6, true, AtelierDatabase.MIGRATION_5_6)
+
+        db.query("SELECT completedBlocksCount, studiedSecondsInBlock FROM study_timer_state WHERE weekNumber = 9").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(4, it.getInt(0))
+            assertEquals(0, it.getInt(1))
+        }
+        db.close()
+    }
+
     /** Abre com o Room real (código gerado + todas as migrações) a partir da v3 mais antiga suportada. */
     @Test
     fun openFromV3WithAllMigrations_roomReadsPreservedDataAndNewTablesWork() = runTest {

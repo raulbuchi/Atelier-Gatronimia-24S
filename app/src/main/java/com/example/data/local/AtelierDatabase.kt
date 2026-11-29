@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.Flow
  * [AtelierDatabase.ALL_MIGRATIONS], faça o build (gera `app/schemas/.../<versão>.json`) e
  * cubra a migração em `AtelierDatabaseMigrationTest`.
  */
-const val ATELIER_DB_VERSION = 5
+const val ATELIER_DB_VERSION = 6
 
 @Dao
 interface AtelierDao {
@@ -133,6 +133,9 @@ interface AtelierDao {
     @Query("DELETE FROM shopping_fifo_items WHERE weekNumber = :weekNumber")
     suspend fun clearShoppingForWeek(weekNumber: Int)
 
+    @Query("SELECT * FROM shopping_fifo_items WHERE weekNumber = :weekNumber")
+    suspend fun getShoppingForWeekOnce(weekNumber: Int): List<ShoppingFifoEntity>
+
     @Query("DELETE FROM shopping_fifo_items WHERE id = :id")
     suspend fun deleteShoppingItem(id: Long)
 
@@ -234,7 +237,19 @@ abstract class AtelierDatabase : RoomDatabase() {
         private val LEGACY_UNMIGRATABLE_VERSIONS = intArrayOf(1, 2)
 
         /** Todas as migrações suportadas, em ordem. Adicione aqui cada nova migração. */
-        val ALL_MIGRATIONS: Array<Migration> by lazy { arrayOf(MIGRATION_3_4, MIGRATION_4_5) }
+        val ALL_MIGRATIONS: Array<Migration> by lazy { arrayOf(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6) }
+
+        /**
+         * v5 → v6: tempo efetivamente cronometrado no bloco de estudo (o bloco só conta com ≥ 60 min).
+         * Blocos em andamento recomeçam a contagem do zero.
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `study_timer_state` ADD COLUMN `studiedSecondsInBlock` INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
 
         /**
          * v4 → v5: timers baseados em prazo (sobrevivem ao processo) + cronômetros da cozinha persistidos.

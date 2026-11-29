@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -179,7 +179,7 @@ fun RecipesKitchenMepScreen(
                 onClick = { subViewTab = 0 },
                 text = { Text("Receita & Escala", fontWeight = FontWeight.Bold) },
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("recipes_tab_spec")
             )
             Tab(
@@ -187,7 +187,7 @@ fun RecipesKitchenMepScreen(
                 onClick = { subViewTab = 1 },
                 text = { Text("Ficha Técnica (8 Blocos)", fontWeight = FontWeight.Bold) },
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("recipes_tab_mep8")
             )
         }
@@ -215,7 +215,7 @@ fun RecipesKitchenMepScreen(
                         onClick = { filterMode = idx },
                         label = { Text(label) },
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("recipe_track_filter_$idx")
                     )
                 }
@@ -231,7 +231,7 @@ fun RecipesKitchenMepScreen(
                         selected = filterCanton == canton,
                         onClick = { filterCanton = canton },
                         label = { Text(if (canton == "TODOS") "Cantão: Todos" else canton, fontFamily = JetBrainsMonoFamily) },
-                        modifier = Modifier.height(44.dp)
+                        modifier = Modifier.heightIn(min = 44.dp)
                     )
                 }
             }
@@ -244,7 +244,7 @@ fun RecipesKitchenMepScreen(
                         selected = filterWeek == wk,
                         onClick = { filterWeek = wk },
                         label = { Text(if (wk == 0) "Sem.: Todas" else "S${"%02d".format(wk)}", fontFamily = JetBrainsMonoFamily) },
-                        modifier = Modifier.height(44.dp)
+                        modifier = Modifier.heightIn(min = 44.dp)
                     )
                 }
             }
@@ -262,7 +262,7 @@ fun RecipesKitchenMepScreen(
                             containerColor = if (isSel) SwissRedContainer else MaterialTheme.colorScheme.surface
                         ),
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("select_recipe_${rec.id}")
                     ) {
                         Text("S${"%02d".format(rec.weekNumber)} • ${rec.title.take(24)}")
@@ -443,7 +443,7 @@ private fun RecipeDetailAndScalerSection(
                     onClick = { onServingsChange(baseScaleOption) },
                     border = BorderStroke(if (targetServings == baseScaleOption) 2.dp else 1.dp, if (targetServings == baseScaleOption) SwissRed else MaterialTheme.colorScheme.outline),
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("servings_4_button")
                 ) {
                     Text("$baseScaleOption ${recipe.yieldUnit} (Base)", fontWeight = FontWeight.Bold)
@@ -452,7 +452,7 @@ private fun RecipeDetailAndScalerSection(
                     onClick = { onServingsChange(altScaleOption) },
                     border = BorderStroke(if (targetServings == altScaleOption) 2.dp else 1.dp, if (targetServings == altScaleOption) SwissRed else MaterialTheme.colorScheme.outline),
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("servings_10_button")
                 ) {
                     Text("$altScaleOption ${recipe.yieldUnit} (Produção)", fontWeight = FontWeight.Bold)
@@ -469,7 +469,7 @@ private fun RecipeDetailAndScalerSection(
                 colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("enter_kitchen_mode_button")
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null)
@@ -482,7 +482,7 @@ private fun RecipeDetailAndScalerSection(
                 colors = ButtonDefaults.buttonColors(containerColor = AtelierCharcoal),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("open_mep_calculator_button")
             ) {
                 Icon(Icons.Default.Calculate, contentDescription = null)
@@ -572,7 +572,7 @@ private fun LowTouchKitchenModeView(
             OutlinedButton(
                 onClick = onExit,
                 modifier = Modifier
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("exit_kitchen_mode_button")
             ) {
                 Icon(Icons.Default.Close, contentDescription = "Sair do Modo Cozinha")
@@ -642,7 +642,7 @@ private fun LowTouchKitchenModeView(
                         colors = ButtonDefaults.buttonColors(containerColor = InfoBlue),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp)
+                            .heightIn(min = 56.dp)
                             .testTag("start_step_timer_button")
                     ) {
                         Icon(Icons.Default.AddAlarm, contentDescription = null)
@@ -659,7 +659,7 @@ private fun LowTouchKitchenModeView(
                 enabled = stepIndex > 0,
                 modifier = Modifier
                     .weight(1f)
-                    .height(60.dp)
+                    .heightIn(min = 60.dp)
                     .testTag("prev_cooking_step_button")
             ) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Passo anterior")
@@ -672,7 +672,7 @@ private fun LowTouchKitchenModeView(
                 colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                 modifier = Modifier
                     .weight(1f)
-                    .height(60.dp)
+                    .heightIn(min = 60.dp)
                     .testTag("next_cooking_step_button")
             ) {
                 Text("Próximo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -686,7 +686,7 @@ private fun LowTouchKitchenModeView(
             colors = ButtonDefaults.buttonColors(containerColor = PccAmber),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .heightIn(min = 56.dp)
                 .testTag("sos_chef_ai_kitchen_button")
         ) {
             Icon(Icons.Default.AutoAwesome, contentDescription = null)

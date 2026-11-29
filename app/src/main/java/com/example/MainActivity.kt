@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -348,7 +349,7 @@ private fun AtelierShell() {
                                         currentTab = dest.index
                                     },
                                     icon = { Icon(dest.icon, contentDescription = label) },
-                                    label = { Text(label, maxLines = 1) },
+                                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = SwissRed,
                                         selectedTextColor = AtelierCharcoal,

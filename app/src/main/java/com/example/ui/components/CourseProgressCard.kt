@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -350,7 +351,7 @@ private fun WeekCompletionActions(
                 colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("course_go_next_week")
             ) { Text("Começar a Semana S${"%02d".format(week.weekNumber + 1)}", fontWeight = FontWeight.Bold) }
         }
@@ -361,7 +362,7 @@ private fun WeekCompletionActions(
             colors = ButtonDefaults.buttonColors(containerColor = PccGreen),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .testTag("course_complete_week")
         ) {
             Text(

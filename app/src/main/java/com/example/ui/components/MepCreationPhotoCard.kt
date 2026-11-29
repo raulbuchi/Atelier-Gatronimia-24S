@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -126,7 +127,7 @@ fun MepCreationPhotoCard(
                     colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                     modifier = Modifier
                         .weight(1.4f)
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .testTag("mep_open_camerax_button")
                 ) {
                     if (isSyncingPhoto) {
@@ -156,7 +157,7 @@ fun MepCreationPhotoCard(
                     enabled = !isSyncingPhoto,
                     modifier = Modifier
                         .weight(1f)
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .testTag("mep_pick_gallery_photo_button")
                 ) {
                     Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
@@ -244,7 +245,7 @@ fun MepCreationPhotoCard(
                     colors = ButtonDefaults.buttonColors(containerColor = InfoBlue),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .testTag("mep_send_photo_to_chef_ai_button")
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null)

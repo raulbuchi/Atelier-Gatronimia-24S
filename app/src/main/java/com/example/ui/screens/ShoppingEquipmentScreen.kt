@@ -1,7 +1,8 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,7 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -84,7 +85,7 @@ fun ShoppingEquipmentScreen(
                 onClick = { subTab = 0 },
                 text = { Text("Compras & Estoque PVPS", fontWeight = FontWeight.Bold) },
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("shopping_tab_fifo")
             )
             Tab(
@@ -92,7 +93,7 @@ fun ShoppingEquipmentScreen(
                 onClick = { subTab = 1 },
                 text = { Text("Bateria & Cutelaria (4 Níveis)", fontWeight = FontWeight.Bold) },
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("shopping_tab_equipment")
             )
         }
@@ -144,7 +145,7 @@ private fun ShoppingFifoSection(
                 selected = w == selectedWeekNum,
                 onClick = { onSelectWeek(w) },
                 label = { Text("S${"%02d".format(w)}", fontFamily = JetBrainsMonoFamily) },
-                modifier = Modifier.height(48.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             )
         }
     }
@@ -163,14 +164,14 @@ private fun ShoppingFifoSection(
                 OutlinedButton(
                     onClick = { scaleMultiplier = 1.0 },
                     border = BorderStroke(if (scaleMultiplier == 1.0) 2.dp else 1.dp, if (scaleMultiplier == 1.0) SwissRed else MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.height(48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Base 1,0x (4 porções)")
                 }
                 OutlinedButton(
                     onClick = { scaleMultiplier = 2.5 },
                     border = BorderStroke(if (scaleMultiplier == 2.5) 2.dp else 1.dp, if (scaleMultiplier == 2.5) SwissRed else MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.height(48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Escala 2,5x (10 porções)")
                 }
@@ -180,7 +181,7 @@ private fun ShoppingFifoSection(
                 colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("consolidate_week_shopping_button")
             ) {
                 Icon(Icons.Default.ShoppingCart, contentDescription = null)
@@ -326,7 +327,12 @@ private fun EquipmentTiersChecklistSection(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onToggleOwned(eq.id) }
+                    // Cartão inteiro = um único item marcável para o leitor de tela (TalkBack).
+                    .toggleable(
+                        value = isOwned,
+                        role = Role.Checkbox,
+                        onValueChange = { onToggleOwned(eq.id) }
+                    )
                     .testTag("equipment_item_${eq.id}")
             ) {
                 Row(
@@ -335,7 +341,7 @@ private fun EquipmentTiersChecklistSection(
                 ) {
                     Checkbox(
                         checked = isOwned,
-                        onCheckedChange = { onToggleOwned(eq.id) }
+                        onCheckedChange = null
                     )
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -107,7 +107,7 @@ fun AssessmentCalculatorsScreen(
                     onClick = { subTab = idx },
                     text = { Text(label, fontWeight = FontWeight.SemiBold) },
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("gestion_subtab_$idx")
                 )
             }
@@ -177,7 +177,7 @@ private fun SelbstkontrolleAndBackupSection(
                 selected = w == selectedWeekNum,
                 onClick = { onSelectWeek(w) },
                 label = { Text("S${"%02d".format(w)}", fontFamily = JetBrainsMonoFamily) },
-                modifier = Modifier.height(48.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             )
         }
     }
@@ -224,7 +224,7 @@ private fun SelbstkontrolleAndBackupSection(
                 colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("save_selbstkontrolle_button")
             ) {
                 Icon(Icons.Default.Save, contentDescription = null)
@@ -255,7 +255,7 @@ private fun SelbstkontrolleAndBackupSection(
                         }
                     },
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("export_lernreflexion_button")
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null)
@@ -276,7 +276,7 @@ private fun SelbstkontrolleAndBackupSection(
                         }
                     },
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("export_backup_json_button")
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null)
@@ -287,7 +287,7 @@ private fun SelbstkontrolleAndBackupSection(
                 OutlinedButton(
                     onClick = { showImportDialog = true },
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("import_backup_json_button")
                 ) {
                     Icon(Icons.Default.Upload, contentDescription = null)
@@ -336,7 +336,7 @@ private fun ScoreSelectorRow(label: String, current: Int, onSelect: (Int) -> Uni
                     selected = current == v,
                     onClick = { onSelect(v) },
                     label = { Text("$v", fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold) },
-                    modifier = Modifier.height(48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
         }
@@ -537,7 +537,7 @@ private fun ErnaehrungFiberBuilderSection() {
                         selected = portionsSelected == n,
                         onClick = { portionsSelected = n },
                         label = { Text("${n * 10}g") },
-                        modifier = Modifier.height(48.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
             }

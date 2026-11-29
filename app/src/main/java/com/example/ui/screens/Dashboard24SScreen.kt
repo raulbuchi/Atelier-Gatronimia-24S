@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,7 +56,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
@@ -270,7 +273,7 @@ fun Dashboard24SScreen(
                             selectedLabelColor = OnSwissRedContainer
                         ),
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("cycle_chip_$cycleNum")
                     )
                 }
@@ -297,7 +300,7 @@ fun Dashboard24SScreen(
                             contentColor = if (isSelected) OnSwissRedContainer else MaterialTheme.colorScheme.onSurface
                         ),
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("week_button_${week.weekNumber}")
                     ) {
                         if (isDone) {
@@ -372,15 +375,16 @@ fun Dashboard24SScreen(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag(if (idx == 0) "current_week_brochure_v3_button" else "current_week_brochure_v3_extra_$idx")
                     ) {
                         Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = SwissRed)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Consultar Biblioteca • Eixo ${brochure.axisNumber}: ${brochure.title.take(30)}",
+                            text = "Consultar Biblioteca • Eixo ${brochure.axisNumber}: ${brochure.title}",
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -438,7 +442,7 @@ fun Dashboard24SScreen(
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(56.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("start_study_block_button")
                             ) {
                                 Icon(
@@ -454,7 +458,7 @@ fun Dashboard24SScreen(
                             OutlinedButton(
                                 onClick = { courseVm.advanceOrResetStudyPhase(currentWeek.weekNumber, resetAll = false) },
                                 modifier = Modifier
-                                    .height(56.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("next_study_phase_button")
                             ) {
                                 Icon(
@@ -465,7 +469,7 @@ fun Dashboard24SScreen(
                             OutlinedButton(
                                 onClick = { courseVm.advanceOrResetStudyPhase(currentWeek.weekNumber, resetAll = true) },
                                 modifier = Modifier
-                                    .height(56.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("reset_study_phase_button")
                             ) {
                                 Icon(
@@ -551,7 +555,7 @@ fun Dashboard24SScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onOpenRecipeKitchen(recipe.id) }
+                            .clickable(onClickLabel = "Abrir receita e Ficha MEP", role = Role.Button) { onOpenRecipeKitchen(recipe.id) }
                             .testTag("dashboard_recipe_${recipe.id}")
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -601,7 +605,7 @@ fun Dashboard24SScreen(
                         onClick = onOpenCommunityTab,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("dashboard_quick_gallery_empty_cta")
                     ) {
                         Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = SwissRed)
@@ -622,7 +626,7 @@ fun Dashboard24SScreen(
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                                 modifier = Modifier
                                     .width(136.dp)
-                                    .clickable { onOpenCommunityTab() }
+                                    .clickable(onClickLabel = "Abrir Comunidade", role = Role.Button) { onOpenCommunityTab() }
                             ) {
                                 Column(modifier = Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     if (bmp != null) {
@@ -640,6 +644,7 @@ fun Dashboard24SScreen(
                                         text = caption,
                                         style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -666,7 +671,7 @@ fun Dashboard24SScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
+                        .clickable(onClickLabel = "Abrir na Biblioteca Didática", role = Role.Button) {
                             courseVm.openDidacticLibraryAxis(brochure.axisNumber)
                             onOpenTheoryTab()
                         }
@@ -708,7 +713,7 @@ private fun KpiStatChip(
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = bg),
-        modifier = Modifier.clickable(onClick = onClick)
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick)
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = fg)

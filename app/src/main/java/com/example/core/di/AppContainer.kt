@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.core.firebase.ChefAiModelConfig
 import com.example.core.media.MepPhotoStore
 import com.example.core.session.CourseSession
 import com.example.core.session.UserMessages
@@ -49,6 +50,8 @@ class AppContainer private constructor(context: Context) {
     }
 
     init {
+        // Modelo do Chef IA via Remote Config (no-op sem google-services.json).
+        ChefAiModelConfig.initialize(appContext)
         appScope.launch {
             timerCoordinator.transitions.collect { userMessages.show("${it.title()}: ${it.body()}") }
         }

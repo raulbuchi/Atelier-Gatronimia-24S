@@ -11,7 +11,8 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  // Compose BOM 2026.11 exige compilar contra a API 37; targetSdk (comportamento em runtime) segue 36.
+  compileSdk { version = release(37) }
 
   defaultConfig {
     applicationId = "com.aistudio.ateliergastronomia.v4kxmp"
@@ -141,7 +142,8 @@ dependencies {
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
-  // implementation(libs.androidx.navigation.compose)
+  implementation(libs.androidx.navigation3.runtime)
+  implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
   // implementation(libs.coil.compose)

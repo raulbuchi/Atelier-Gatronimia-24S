@@ -1,6 +1,9 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -92,6 +95,17 @@ import com.example.ui.theme.PureSurface
 import com.example.ui.theme.Slate200
 import com.example.ui.theme.SwissRed
 import com.example.ui.theme.SwissRedContainer
+import com.example.ui.navigation.AppDeepLinks
+import com.example.ui.navigation.AppRoute
+import com.example.ui.navigation.AppTab
+import com.example.ui.navigation.AtlasRoute
+import com.example.ui.navigation.CommunityRoute
+import com.example.ui.navigation.CourseRoute
+import com.example.ui.navigation.GestionRoute
+import com.example.ui.navigation.RecipesRoute
+import com.example.ui.navigation.ShoppingRoute
+import com.example.ui.navigation.defaultRoute
+import com.example.ui.navigation.rememberAppBackStack
 import com.example.ui.viewmodel.AppShellViewModel
 import com.example.ui.viewmodel.AssessmentViewModel
 import com.example.ui.viewmodel.CourseViewModel
@@ -102,8 +116,14 @@ import com.example.ui.viewmodel.CommunityAiViewModel
 import com.example.ui.viewmodel.StreamUiState
 
 class MainActivity : ComponentActivity() {
+
+    /** Aba pedida por uma notificação (deep link); consumida pelo shell ao navegar. */
+    private var pendingDeepLink by mutableStateOf<AppRoute?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Em recriações a pilha salva já reflete o deep link original; não reaplicar.
+        if (savedInstanceState == null) pendingDeepLink = AppDeepLinks.routeFrom(intent)
         // Mandatory App Check initialization BEFORE setContent or any Firebase.ai / Firestore call
         configureAppCheck(this, intent)
         enableEdgeToEdge(
@@ -112,10 +132,19 @@ class MainActivity : ComponentActivity() {
         setContent {
             AtelierGastronomiaTheme {
                 CourseContentGate {
-                    AtelierShell()
+                    AtelierShell(
+                        deepLink = pendingDeepLink,
+                        onDeepLinkConsumed = { pendingDeepLink = null }
+                    )
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        AppDeepLinks.routeFrom(intent)?.let { pendingDeepLink = it }
     }
 }
 
@@ -177,18 +206,8 @@ private fun CourseContentGate(content: @Composable () -> Unit) {
     }
 }
 
-/** Índice da sub-aba "Autoavaliação & Cópia" em [AssessmentCalculatorsScreen]. */
-private const val ASSESSMENT_SELF_EVAL_SUBTAB = 1
-
-private data class NavDestination(
-    val index: Int,
-    val labelRes: Int,
-    val icon: ImageVector,
-    val tag: String
-)
-
 @Composable
-private fun AtelierShell() {
+private fun AtelierShell(deepLink: AppRoute?, onDeepLinkConsumed: () -> Unit) {
     val appContext = LocalContext.current.applicationContext
     val uid = ""
     val isSignedIn = false
@@ -215,9 +234,15 @@ private fun AtelierShell() {
         }
     )
 
-    var currentTab by rememberSaveable { mutableIntStateOf(0) }
-    var assessmentSubTab by rememberSaveable { mutableIntStateOf(0) }
+    val backStack = rememberAppBackStack()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(deepLink) {
+        deepLink?.let {
+            backStack.navigateTo(it)
+            onDeepLinkConsumed()
+        }
+    }
 
     val audioPlayerVm: AudioPlayerViewModel = viewModel(
         key = "audio_player_viewmodel",
@@ -252,21 +277,6 @@ private fun AtelierShell() {
         }
     }
 
-    if (currentTab != 0) {
-        BackHandler { currentTab = 0 }
-    }
-
-    val destinations = remember {
-        listOf(
-            NavDestination(0, R.string.nav_course, Icons.Default.CalendarMonth, "nav_tab_course"),
-            NavDestination(1, R.string.nav_atlas, Icons.AutoMirrored.Filled.MenuBook, "nav_tab_atlas"),
-            NavDestination(2, R.string.nav_recipes, Icons.Default.RestaurantMenu, "nav_tab_recipes"),
-            NavDestination(3, R.string.nav_shopping, Icons.Default.ShoppingCart, "nav_tab_shopping"),
-            NavDestination(4, R.string.nav_gestion, Icons.Default.Calculate, "nav_tab_gestion"),
-            NavDestination(5, R.string.nav_community, Icons.Default.Groups, "nav_tab_community")
-        )
-    }
-
     val isKitchenMode by kitchenVm.isKitchenModeActive.collectAsStateWithLifecycle()
     val anyTimerRunning by shellVm.anyTimerRunning.collectAsStateWithLifecycle()
     val selectedWeek by courseVm.selectedWeekNumber.collectAsStateWithLifecycle()
@@ -279,7 +289,7 @@ private fun AtelierShell() {
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
-                if (!(currentTab == 2 && isKitchenMode)) {
+                if (!(backStack.currentTab == AppTab.RECIPES && isKitchenMode)) {
                     Surface(color = AtelierCharcoal) {
                         Column(modifier = Modifier.statusBarsPadding()) {
                             Row(
@@ -340,15 +350,12 @@ private fun AtelierShell() {
                             currentCycleNumber = currentCycleNumber
                         )
                         NavigationBar(containerColor = PureSurface) {
-                            destinations.forEach { dest ->
-                                val label = stringResource(dest.labelRes)
+                            AppTab.entries.forEach { tab ->
+                                val label = stringResource(tab.labelRes)
                                 NavigationBarItem(
-                                    selected = currentTab == dest.index,
-                                    onClick = {
-                                        assessmentSubTab = 0
-                                        currentTab = dest.index
-                                    },
-                                    icon = { Icon(dest.icon, contentDescription = label) },
+                                    selected = backStack.currentTab == tab,
+                                    onClick = { backStack.navigateTo(tab.defaultRoute()) },
+                                    icon = { Icon(tab.icon, contentDescription = label) },
                                     label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = SwissRed,
@@ -357,7 +364,7 @@ private fun AtelierShell() {
                                         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     ),
-                                    modifier = Modifier.testTag(dest.tag)
+                                    modifier = Modifier.testTag(tab.testTag)
                                 )
                             }
                         }
@@ -381,15 +388,12 @@ private fun AtelierShell() {
                             .fillMaxHeight()
                             .background(Slate200.copy(alpha = 0.35f))
                     ) {
-                        destinations.forEach { dest ->
-                            val label = stringResource(dest.labelRes)
+                        AppTab.entries.forEach { tab ->
+                            val label = stringResource(tab.labelRes)
                             NavigationRailItem(
-                                selected = currentTab == dest.index,
-                                onClick = {
-                                    assessmentSubTab = 0
-                                    currentTab = dest.index
-                                },
-                                icon = { Icon(dest.icon, contentDescription = label) },
+                                selected = backStack.currentTab == tab,
+                                onClick = { backStack.navigateTo(tab.defaultRoute()) },
+                                icon = { Icon(tab.icon, contentDescription = label) },
                                 label = { Text(label) },
                                 colors = NavigationRailItemDefaults.colors(
                                     selectedIconColor = SwissRed,
@@ -398,7 +402,7 @@ private fun AtelierShell() {
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 ),
-                                modifier = Modifier.testTag(dest.tag)
+                                modifier = Modifier.testTag(tab.testTag)
                             )
                         }
                     }
@@ -419,56 +423,71 @@ private fun AtelierShell() {
                             .weight(1f)
                             .fillMaxWidth()
                     ) {
-                        when (currentTab) {
-                            0 -> Dashboard24SScreen(
-                                courseVm = courseVm,
-                                kitchenVm = kitchenVm,
-                                communityVm = communityVm,
-                                audioNarrator = audioNarrator,
-                                podcastPlayer = podcastPlayer,
-                                onOpenTheoryTab = { currentTab = 1 },
-                                onOpenRecipeKitchen = { recipeId ->
-                                    kitchenVm.selectRecipe(recipeId)
-                                    currentTab = 2
-                                },
-                                onOpenCommunityTab = { currentTab = 5 },
-                                onOpenSelfEvaluation = {
-                                    assessmentSubTab = ASSESSMENT_SELF_EVAL_SUBTAB
-                                    currentTab = 4
+                        // Navigation 3: a pilha tipada é a fonte de verdade; o NavDisplay trata o Voltar
+                        // e preserva o estado salvo (rolagem, sub-abas) de cada tela enquanto está na pilha.
+                        NavDisplay(
+                            backStack = backStack.entries,
+                            onBack = { backStack.pop() },
+                            entryProvider = entryProvider {
+                                entry<CourseRoute> {
+                                    Dashboard24SScreen(
+                                        courseVm = courseVm,
+                                        kitchenVm = kitchenVm,
+                                        communityVm = communityVm,
+                                        audioNarrator = audioNarrator,
+                                        podcastPlayer = podcastPlayer,
+                                        onOpenTheoryTab = { backStack.navigateTo(AtlasRoute) },
+                                        onOpenRecipeKitchen = { recipeId ->
+                                            kitchenVm.selectRecipe(recipeId)
+                                            backStack.navigateTo(RecipesRoute)
+                                        },
+                                        onOpenCommunityTab = { backStack.navigateTo(CommunityRoute) },
+                                        onOpenSelfEvaluation = {
+                                            backStack.navigateTo(GestionRoute(GestionRoute.SELF_EVALUATION_SUBTAB))
+                                        }
+                                    )
                                 }
-                            )
-                            1 -> TheoryAtlasSm2Screen(
-                                courseVm = courseVm,
-                                audioNarrator = audioNarrator,
-                                podcastPlayer = podcastPlayer,
-                                onJumpToRecipe = { recipeId ->
-                                    kitchenVm.selectRecipe(recipeId)
-                                    currentTab = 2
+                                entry<AtlasRoute> {
+                                    TheoryAtlasSm2Screen(
+                                        courseVm = courseVm,
+                                        audioNarrator = audioNarrator,
+                                        podcastPlayer = podcastPlayer,
+                                        onJumpToRecipe = { recipeId ->
+                                            kitchenVm.selectRecipe(recipeId)
+                                            backStack.navigateTo(RecipesRoute)
+                                        }
+                                    )
                                 }
-                            )
-                            2 -> RecipesKitchenMepScreen(
-                                kitchenVm = kitchenVm,
-                                communityVm = communityVm,
-                                onNavigateToPhotoRegister = { currentTab = 5 },
-                                onNavigateToChefSos = {
-                                    kitchenVm.exitKitchenMode()
-                                    currentTab = 5
+                                entry<RecipesRoute> {
+                                    RecipesKitchenMepScreen(
+                                        kitchenVm = kitchenVm,
+                                        communityVm = communityVm,
+                                        onNavigateToPhotoRegister = { backStack.navigateTo(CommunityRoute) },
+                                        onNavigateToChefSos = {
+                                            kitchenVm.exitKitchenMode()
+                                            backStack.navigateTo(CommunityRoute)
+                                        }
+                                    )
                                 }
-                            )
-                            3 -> ShoppingEquipmentScreen(pantryVm = pantryVm)
-                            4 -> AssessmentCalculatorsScreen(
-                                assessmentVm = assessmentVm,
-                                kitchenVm = kitchenVm,
-                                initialSubTab = assessmentSubTab,
-                                onOpenMepSheet = { currentTab = 2 },
-                                onCreateNewMepSheet = { currentTab = 2 }
-                            )
-                            5 -> CommunityChefAiScreen(
-                                kitchenVm = kitchenVm,
-                                communityVm = communityVm,
-                                defaultAuthorName = defaultName
-                            )
-                        }
+                                entry<ShoppingRoute> { ShoppingEquipmentScreen(pantryVm = pantryVm) }
+                                entry<GestionRoute> { route ->
+                                    AssessmentCalculatorsScreen(
+                                        assessmentVm = assessmentVm,
+                                        kitchenVm = kitchenVm,
+                                        initialSubTab = route.subTab,
+                                        onOpenMepSheet = { backStack.navigateTo(RecipesRoute) },
+                                        onCreateNewMepSheet = { backStack.navigateTo(RecipesRoute) }
+                                    )
+                                }
+                                entry<CommunityRoute> {
+                                    CommunityChefAiScreen(
+                                        kitchenVm = kitchenVm,
+                                        communityVm = communityVm,
+                                        defaultAuthorName = defaultName
+                                    )
+                                }
+                            }
+                        )
                     }
 
                     if (isWideTablet) {

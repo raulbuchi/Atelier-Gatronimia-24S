@@ -14,6 +14,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.ui.navigation.AppDeepLinks
+import com.example.ui.navigation.AppTab
 
 data class RunningTimerInfo(val label: String, val endsAtEpochMs: Long)
 
@@ -70,13 +72,20 @@ object TimerNotifications {
         return permissionOk && NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
-    private fun openAppIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+    /** Abre o app direto na aba ligada ao alerta (Receitas para cronômetros da cozinha, Painel para o estudo). */
+    private fun openAppIntent(context: Context, tab: AppTab = AppTab.COURSE): PendingIntent = PendingIntent.getActivity(
         context,
-        0,
+        tab.ordinal, // requestCode por aba: extras de uma notificação não sobrescrevem os de outra
         Intent(context, MainActivity::class.java)
+            .putExtra(AppDeepLinks.EXTRA_OPEN_TAB, tab.name)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
+
+    private fun tabFor(transition: TimerTransition): AppTab = when (transition) {
+        is TimerTransition.KitchenTimerFinished -> AppTab.RECIPES
+        else -> AppTab.COURSE
+    }
 
     private fun idFor(transition: TimerTransition): Int = when (transition) {
         is TimerTransition.StudyPhaseAdvanced -> STUDY_BASE_ID + transition.weekNumber
@@ -96,7 +105,7 @@ object TimerNotifications {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
-            .setContentIntent(openAppIntent(context))
+            .setContentIntent(openAppIntent(context, tabFor(transition)))
             .build()
         try {
             NotificationManagerCompat.from(context).notify(idFor(transition), notification)

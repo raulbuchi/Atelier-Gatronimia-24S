@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -184,7 +184,7 @@ fun CoursePodcastPlayerCard(
                             selectedLabelColor = PureSurface
                         ),
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("podcast_episode_chip_${episode.id}")
                     )
                 }
@@ -299,7 +299,7 @@ fun CoursePodcastPlayerCard(
                         border = BorderStroke(1.dp, Slate200.copy(alpha = 0.45f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = PureSurface),
                         modifier = Modifier
-                            .height(52.dp)
+                            .heightIn(min = 52.dp)
                             .testTag("podcast_rewind_15s")
                     ) {
                         Icon(
@@ -317,7 +317,7 @@ fun CoursePodcastPlayerCard(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp)
+                        .heightIn(min = 52.dp)
                         .testTag("podcast_play_pause_button")
                 ) {
                     Icon(
@@ -341,7 +341,7 @@ fun CoursePodcastPlayerCard(
                         border = BorderStroke(1.dp, Slate200.copy(alpha = 0.45f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = PureSurface),
                         modifier = Modifier
-                            .height(52.dp)
+                            .heightIn(min = 52.dp)
                             .testTag("podcast_forward_15s")
                     ) {
                         Icon(
@@ -354,7 +354,7 @@ fun CoursePodcastPlayerCard(
                         border = BorderStroke(1.dp, Slate200.copy(alpha = 0.45f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = PureSurface),
                         modifier = Modifier
-                            .height(52.dp)
+                            .heightIn(min = 52.dp)
                             .testTag("podcast_stop_button")
                     ) {
                         Icon(
@@ -383,7 +383,7 @@ fun CoursePodcastPlayerCard(
                             selectedLabelColor = OnSwissRedContainer
                         ),
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("podcast_speed_${label.replace(",", "_")}")
                     )
                 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -82,7 +83,7 @@ import com.example.ui.theme.PccDanger
 import com.example.ui.theme.PccGreenBg
 import com.example.ui.theme.SwissRed
 import com.example.ui.theme.SwissRedContainer
-import com.example.ui.viewmodel.AtelierViewModel
+import com.example.ui.viewmodel.KitchenViewModel
 import com.example.ui.viewmodel.ChefAiUiState
 import com.example.ui.viewmodel.CommunityAiViewModel
 import com.example.ui.viewmodel.StreamUiState
@@ -90,15 +91,15 @@ import com.example.ui.viewmodel.StreamUiState
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CommunityChefAiScreen(
-    atelierVm: AtelierViewModel,
+    kitchenVm: KitchenViewModel,
     communityVm: CommunityAiViewModel,
     defaultAuthorName: String
 ) {
     val context = LocalContext.current
 
-    val pendingTransfer by atelierVm.pendingPhotoTransfer.collectAsStateWithLifecycle()
-    val pendingSos by atelierVm.pendingChefSos.collectAsStateWithLifecycle()
-    val selectedWeekGlobal by atelierVm.selectedWeekNumber.collectAsStateWithLifecycle()
+    val pendingTransfer by kitchenVm.pendingPhotoTransfer.collectAsStateWithLifecycle()
+    val pendingSos by kitchenVm.pendingChefSos.collectAsStateWithLifecycle()
+    val selectedWeekGlobal by kitchenVm.selectedWeekNumber.collectAsStateWithLifecycle()
     val publicMuralState by communityVm.publicMuralState.collectAsStateWithLifecycle()
     val myPostsState by communityVm.myPostsState.collectAsStateWithLifecycle()
     val profileState by communityVm.profileState.collectAsStateWithLifecycle()
@@ -108,7 +109,7 @@ fun CommunityChefAiScreen(
     val tutorChatState by communityVm.tutorChatState.collectAsStateWithLifecycle()
     val isPublishing by communityVm.isPublishing.collectAsStateWithLifecycle()
     val fullMediaCache by communityVm.loadedFullMediaCache.collectAsStateWithLifecycle()
-    val mepSheetsMap by atelierVm.mepSheetsMap.collectAsStateWithLifecycle()
+    val mepSheetsMap by kitchenVm.mepSheetsMap.collectAsStateWithLifecycle()
 
     var subTab by rememberSaveable { mutableIntStateOf(0) }
     var activeCommentsPostId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -160,7 +161,7 @@ fun CommunityChefAiScreen(
                 )
             }
             subTab = 2 // Jump straight to Novo Registro + Chef IA Visual
-            atelierVm.consumePhotoTransfer()
+            kitchenVm.consumePhotoTransfer()
         }
     }
 
@@ -170,7 +171,7 @@ fun CommunityChefAiScreen(
             sosContextSummary = sos.contextSummary
             sosPrefillPrompt = sos.prefilledPrompt
             subTab = 3 // Jump straight to Tutor Chef IA
-            atelierVm.consumeChefSos()
+            kitchenVm.consumeChefSos()
         }
     }
 
@@ -193,13 +194,13 @@ fun CommunityChefAiScreen(
                 showComposerCameraX = false
                 val targetSheet = mepSheetsMap[postRecipeId]
                 if (targetSheet != null && !showQuickMuralPublisher) {
-                    val lines = atelierVm.resolveSeedLinesForSheet(postRecipeId)
+                    val lines = kitchenVm.resolveSeedLinesForSheet(postRecipeId)
                     communityVm.captureAndLinkPhotoToMepSheet(
                         context = context,
                         uri = capturedUri,
                         sheet = targetSheet,
                         onLinked = { localUriStr, cloudLink ->
-                            atelierVm.attachCreationPhotoToMepSheet(
+                            kitchenVm.attachCreationPhotoToMepSheet(
                                 sheet = targetSheet,
                                 lines = lines,
                                 localPhotoUri = localUriStr,
@@ -267,7 +268,7 @@ fun CommunityChefAiScreen(
                     onClick = { subTab = idx },
                     text = { Text(label, fontWeight = FontWeight.SemiBold) },
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("community_subtab_$idx")
                 )
             }
@@ -600,7 +601,7 @@ private fun ComposerAndVisualAiSection(
                         selected = materialType == id,
                         onClick = { onMaterialChange(id) },
                         label = { Text(formatMuralMaterialTypePtBr(id)) },
-                        modifier = Modifier.height(48.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
             }
@@ -611,7 +612,7 @@ private fun ComposerAndVisualAiSection(
                         selected = recipeWeekFilter == wk,
                         onClick = { recipeWeekFilter = wk },
                         label = { Text(if (wk == 0) "Todas (45)" else "S${"%02d".format(wk)}", fontFamily = JetBrainsMonoFamily) },
-                        modifier = Modifier.height(44.dp)
+                        modifier = Modifier.heightIn(min = 44.dp)
                     )
                 }
             }
@@ -625,7 +626,7 @@ private fun ComposerAndVisualAiSection(
                             onWeekChange(r.weekNumber)
                         },
                         label = { Text("S${"%02d".format(r.weekNumber)} ${r.title.take(22)}") },
-                        modifier = Modifier.height(48.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
             }
@@ -636,7 +637,7 @@ private fun ComposerAndVisualAiSection(
                     colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                     modifier = Modifier
                         .weight(1.3f)
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .testTag("camerax_composer_button")
                 ) {
                     Icon(Icons.Default.CameraAlt, contentDescription = null)
@@ -647,7 +648,7 @@ private fun ComposerAndVisualAiSection(
                     onClick = onPickPhoto,
                     modifier = Modifier
                         .weight(1f)
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .testTag("pick_culinary_photo_button")
                 ) {
                     Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
@@ -676,7 +677,7 @@ private fun ComposerAndVisualAiSection(
                     colors = ButtonDefaults.buttonColors(containerColor = InfoBlue),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .testTag("run_visual_chef_ai_button")
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null)
@@ -706,7 +707,7 @@ private fun ComposerAndVisualAiSection(
                         selected = selbstkontrolleScore == score,
                         onClick = { onScoreChange(score) },
                         label = { Text(if (score == 0) "Sem nota" else "Nota $score/5", fontFamily = JetBrainsMonoFamily) },
-                        modifier = Modifier.height(44.dp)
+                        modifier = Modifier.heightIn(min = 44.dp)
                     )
                 }
             }
@@ -736,7 +737,7 @@ private fun ComposerAndVisualAiSection(
                     colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .testTag("publish_portfolio_post_button")
                 ) {
                     Text(
@@ -801,7 +802,7 @@ private fun ChefTutorChatSection(
                 colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("ask_chef_tutor_button")
             ) {
                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
@@ -875,7 +876,7 @@ private fun StudentProfileSection(
                 OutlinedButton(
                     onClick = onPickAvatar,
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("pick_profile_avatar_button")
                 ) {
                     Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
@@ -906,7 +907,7 @@ private fun StudentProfileSection(
                     colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .testTag("save_profile_button")
                 ) {
                     Text("Salvar Perfil na Nuvem", fontWeight = FontWeight.Bold)

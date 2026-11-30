@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,28 +78,28 @@ import com.example.ui.theme.PccGreen
 import com.example.ui.theme.PccGreenBg
 import com.example.ui.theme.SwissRed
 import com.example.ui.theme.SwissRedContainer
-import com.example.ui.viewmodel.AtelierViewModel
+import com.example.ui.viewmodel.CourseViewModel
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun TheoryAtlasSm2Screen(
-    atelierVm: AtelierViewModel,
+    courseVm: CourseViewModel,
     audioNarrator: KitchenAudioNarrator,
     podcastPlayer: OfflinePodcastPlayer,
     onJumpToRecipe: (String) -> Unit
 ) {
-    val selectedWeekNum by atelierVm.selectedWeekNumber.collectAsStateWithLifecycle()
-    val timersMap by atelierVm.timersMap.collectAsStateWithLifecycle()
-    val sm2Map by atelierVm.sm2Map.collectAsStateWithLifecycle()
-    val selectedLibraryAxis by atelierVm.selectedLibraryAxis.collectAsStateWithLifecycle()
-    val requestedSubTab by atelierVm.requestedAtlasSubTab.collectAsStateWithLifecycle()
-    val sm2AxisFilter by atelierVm.sm2AxisFilter.collectAsStateWithLifecycle()
+    val selectedWeekNum by courseVm.selectedWeekNumber.collectAsStateWithLifecycle()
+    val timersMap by courseVm.timersMap.collectAsStateWithLifecycle()
+    val sm2Map by courseVm.sm2Map.collectAsStateWithLifecycle()
+    val selectedLibraryAxis by courseVm.selectedLibraryAxis.collectAsStateWithLifecycle()
+    val requestedSubTab by courseVm.requestedAtlasSubTab.collectAsStateWithLifecycle()
+    val sm2AxisFilter by courseVm.sm2AxisFilter.collectAsStateWithLifecycle()
 
     var subTab by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(requestedSubTab) {
         requestedSubTab?.let { target ->
             subTab = target.coerceIn(0, 7)
-            atelierVm.consumeAtlasSubTabRequest()
+            courseVm.consumeAtlasSubTabRequest()
         }
     }
 
@@ -130,7 +132,7 @@ fun TheoryAtlasSm2Screen(
                     onClick = { subTab = index },
                     text = { Text(title, fontWeight = FontWeight.SemiBold) },
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("atlas_subtab_$index")
                 )
             }
@@ -149,8 +151,8 @@ fun TheoryAtlasSm2Screen(
                     timerState = timerState,
                     audioNarrator = audioNarrator,
                     podcastPlayer = podcastPlayer,
-                    onToggleTimer = { atelierVm.toggleStudyTimer(currentWeek.weekNumber) },
-                    onSelectWeek = { atelierVm.selectWeek(it) }
+                    onToggleTimer = { courseVm.toggleStudyTimer(currentWeek.weekNumber) },
+                    onSelectWeek = { courseVm.selectWeek(it) }
                 )
                 1 -> SchnittartenSection()
                 2 -> KochgeschirrartenSection()
@@ -160,19 +162,19 @@ fun TheoryAtlasSm2Screen(
                     selectedAxisNumber = selectedLibraryAxis,
                     selectedWeekNumber = selectedWeekNum,
                     audioNarrator = audioNarrator,
-                    onSelectAxis = { atelierVm.selectLibraryAxis(it) },
-                    onPracticeAxisInSm2 = { axisNum -> atelierVm.practiceAxisInSm2(axisNum) }
+                    onSelectAxis = { courseVm.selectLibraryAxis(it) },
+                    onPracticeAxisInSm2 = { axisNum -> courseVm.practiceAxisInSm2(axisNum) }
                 )
                 6 -> SwissmilkCantonsSection(
                     onJumpToRecipe = onJumpToRecipe,
-                    onOpenBrochureAxis = { axisNum -> atelierVm.openDidacticLibraryAxis(axisNum) }
+                    onOpenBrochureAxis = { axisNum -> courseVm.openDidacticLibraryAxis(axisNum) }
                 )
                 7 -> Sm2FlashcardsTrainerSection(
                     currentWeek = currentWeek,
                     sm2Map = sm2Map,
                     selectedAxisFilter = sm2AxisFilter,
-                    onSelectAxisFilter = { atelierVm.setSm2AxisFilter(it) },
-                    onGrade = { cardId, grade -> atelierVm.gradeFlashcard(cardId, grade) }
+                    onSelectAxisFilter = { courseVm.setSm2AxisFilter(it) },
+                    onGrade = { cardId, grade -> courseVm.gradeFlashcard(cardId, grade) }
                 )
             }
         }
@@ -201,7 +203,7 @@ private fun Lesson80MinSection(
                 selected = w == currentWeek.weekNumber,
                 onClick = { onSelectWeek(w) },
                 label = { Text("S${"%02d".format(w)}", fontFamily = JetBrainsMonoFamily) },
-                modifier = Modifier.height(48.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             )
         }
     }
@@ -224,7 +226,7 @@ private fun Lesson80MinSection(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Cronômetro: ${AtelierViewModel.STUDY_PHASE_LABELS[timerState.currentPhaseIndex]} • ${formatSecondsMmSs(timerState.remainingSeconds)}",
+                    text = "Cronômetro: ${CourseViewModel.STUDY_PHASE_LABELS[timerState.currentPhaseIndex]} • ${formatSecondsMmSs(timerState.remainingSeconds)}",
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
@@ -234,7 +236,7 @@ private fun Lesson80MinSection(
                     onClick = onToggleTimer,
                     colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("theory_timer_toggle")
                 ) {
                     Icon(
@@ -420,7 +422,7 @@ private fun SwissBeefAnatomySection() {
                     containerColor = if (isSel) SwissRedContainer else MaterialTheme.colorScheme.surface
                 ),
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("rind_primal_${primal.code}")
             ) {
                 Text(
@@ -479,7 +481,7 @@ private fun SwissmilkCantonsSection(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onOpenBrochureAxis(brochure.axisNumber) }
+                .clickable(onClickLabel = "Abrir brochura do eixo", role = Role.Button) { onOpenBrochureAxis(brochure.axisNumber) }
                 .testTag("atlas_brochure_${brochure.axisNumber}")
         ) {
             Row(
@@ -523,7 +525,7 @@ private fun SwissmilkCantonsSection(
                 onClick = { selectedCanton = canton },
                 label = { Text(canton, fontFamily = JetBrainsMonoFamily) },
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("swissmilk_canton_$canton")
             )
         }
@@ -535,7 +537,7 @@ private fun SwissmilkCantonsSection(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onJumpToRecipe(rec.id) }
+                .clickable(onClickLabel = "Abrir receita", role = Role.Button) { onJumpToRecipe(rec.id) }
         ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -559,7 +561,7 @@ private fun Sm2FlashcardsTrainerSection(
     onSelectAxisFilter: (Int) -> Unit,
     onGrade: (String, Int) -> Unit
 ) {
-    val todayEpochDay = System.currentTimeMillis() / 86_400_000L
+    val todayEpochDay = com.example.core.session.localEpochDayNow()
     var filterOnlyWeek by rememberSaveable { mutableStateOf(false) }
     val sortedCards = remember(sm2Map, filterOnlyWeek, selectedAxisFilter, currentWeek.weekNumber) {
         val pool = when {
@@ -589,7 +591,7 @@ private fun Sm2FlashcardsTrainerSection(
                 isAnswerRevealed = false
             },
             label = { Text("Banco Completo (${TechnicalAtlasCatalog.flashcards.size})") },
-            modifier = Modifier.height(48.dp)
+            modifier = Modifier.heightIn(min = 48.dp)
         )
         FilterChip(
             selected = filterOnlyWeek && selectedAxisFilter == 0,
@@ -600,7 +602,7 @@ private fun Sm2FlashcardsTrainerSection(
                 isAnswerRevealed = false
             },
             label = { Text("Semana S${"%02d".format(currentWeek.weekNumber)} (${currentWeek.flashcardIds.size})") },
-            modifier = Modifier.height(48.dp)
+            modifier = Modifier.heightIn(min = 48.dp)
         )
         (1..6).forEach { ax ->
             FilterChip(
@@ -613,7 +615,7 @@ private fun Sm2FlashcardsTrainerSection(
                 },
                 label = { Text("Eixo $ax") },
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("sm2_axis_chip_$ax")
             )
         }
@@ -657,7 +659,7 @@ private fun Sm2FlashcardsTrainerSection(
                     colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .testTag("reveal_flashcard_button")
                 ) {
                     Icon(Icons.Default.Visibility, contentDescription = null)
@@ -694,7 +696,7 @@ private fun Sm2FlashcardsTrainerSection(
                                 currentIdx = (currentIdx + 1) % sortedCards.size
                             },
                             modifier = Modifier
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("sm2_grade_$grade")
                         ) {
                             Text("Nota $grade", fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold)

@@ -2,7 +2,9 @@ package com.example.data.ai
 
 import android.graphics.Bitmap
 import android.util.Log
+import com.example.core.firebase.ChefAiModelConfig
 import com.example.core.media.MediaCompressor
+import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Schema
@@ -16,6 +18,17 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
 private const val TAG = "ChefAiRepository"
+
+const val CHEF_AI_UNAVAILABLE_MESSAGE =
+    "Chef IA indisponível: o Firebase não está configurado neste build (falta o google-services.json)."
+
+/** Sem FirebaseApp o SDK lança uma IllegalStateException técnica; troca por uma mensagem para o aluno. */
+private fun Exception.asChefAiUnavailableIfFirebaseMissing(): Exception =
+    if (this is IllegalStateException && message.orEmpty().contains("FirebaseApp")) {
+        IllegalStateException(CHEF_AI_UNAVAILABLE_MESSAGE, this)
+    } else {
+        this
+    }
 
 data class MultimodalChefAudit(
     val praiseOne: String,
@@ -66,22 +79,30 @@ class ChefAiRepository {
         )
     }
 
-    private val structuredVisionModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = "gemini-3.8-flash",
+    // Modelos recriados só quando o nome vindo do Remote Config muda (ChefAiModelConfig).
+    private var visionModelCache: Pair<String, GenerativeModel>? = null
+    private var tutorModelCache: Pair<String, GenerativeModel>? = null
+
+    private fun structuredVisionModel(): GenerativeModel {
+        val name = ChefAiModelConfig.modelName()
+        visionModelCache?.takeIf { it.first == name }?.let { return it.second }
+        return Firebase.ai.generativeModel(
+            modelName = name,
             generationConfig = generationConfig {
                 responseMimeType = "application/json"
                 responseSchema = auditSchema
             },
             systemInstruction = content { text(SYSTEM_INSTRUCTIONS_V5) }
-        )
+        ).also { visionModelCache = name to it }
     }
 
-    private val tutorChatModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = "gemini-3.8-flash",
+    private fun tutorChatModel(): GenerativeModel {
+        val name = ChefAiModelConfig.modelName()
+        tutorModelCache?.takeIf { it.first == name }?.let { return it.second }
+        return Firebase.ai.generativeModel(
+            modelName = name,
             systemInstruction = content { text(SYSTEM_INSTRUCTIONS_V5) }
-        )
+        ).also { tutorModelCache = name to it }
     }
 
     suspend fun evaluateCulinaryPhoto(
@@ -102,7 +123,7 @@ class ChefAiRepository {
             """.trimIndent()
 
             val response = withTimeout(60_000L) {
-                structuredVisionModel.generateContent(
+                structuredVisionModel().generateContent(
                     content {
                         image(optimizedBitmap)
                         text(promptText)
@@ -127,7 +148,7 @@ class ChefAiRepository {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Multimodal evaluation failed", e)
-            Result.failure(e)
+            Result.failure(e.asChefAiUnavailableIfFirebaseMissing())
         }
     }
 
@@ -143,7 +164,7 @@ class ChefAiRepository {
         val accumulated = StringBuilder()
         try {
             withTimeout(60_000L) {
-                tutorChatModel.generateContentStream(fullPrompt).collect { chunk ->
+                tutorChatModel().generateContentStream(fullPrompt).collect { chunk ->
                     val piece = chunk.text.orEmpty()
                     if (piece.isNotEmpty()) {
                         accumulated.append(piece)
@@ -161,7 +182,7 @@ class ChefAiRepository {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Tutor stream failed", e)
-            throw e
+            throw e.asChefAiUnavailableIfFirebaseMissing()
         }
     }
 }

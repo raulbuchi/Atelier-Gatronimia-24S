@@ -1,7 +1,5 @@
 package com.example.ui.screens
 
-import android.graphics.BitmapFactory
-import android.util.Base64
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -16,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -57,7 +56,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
@@ -70,9 +71,11 @@ import com.example.data.local.StudyTimerEntity
 import com.example.domain.model.BrochureGuideSpec
 import com.example.ui.components.AtelierFullLogoBanner
 import com.example.ui.components.AudioNarrationPlayerCard
+import com.example.ui.components.CourseProgressCard
 import com.example.ui.components.CoursePodcastPlayerCard
 import com.example.ui.components.KeepScreenOnEffect
 import com.example.ui.components.TagPill
+import com.example.ui.components.rememberBase64Bitmap
 import com.example.ui.components.formatSecondsMmSs
 import com.example.ui.theme.InfoBlue
 import com.example.ui.theme.InfoBlueBg
@@ -84,26 +87,29 @@ import com.example.ui.theme.PccGreen
 import com.example.ui.theme.PccGreenBg
 import com.example.ui.theme.SwissRed
 import com.example.ui.theme.SwissRedContainer
-import com.example.ui.viewmodel.AtelierViewModel
+import com.example.ui.viewmodel.CourseViewModel
+import com.example.ui.viewmodel.KitchenViewModel
 import com.example.ui.viewmodel.CommunityAiViewModel
 import com.example.ui.viewmodel.StreamUiState
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Dashboard24SScreen(
-    atelierVm: AtelierViewModel,
+    courseVm: CourseViewModel,
+    kitchenVm: KitchenViewModel,
     communityVm: CommunityAiViewModel,
     audioNarrator: KitchenAudioNarrator,
     podcastPlayer: OfflinePodcastPlayer,
     onOpenTheoryTab: () -> Unit,
     onOpenRecipeKitchen: (String) -> Unit,
-    onOpenCommunityTab: () -> Unit
+    onOpenCommunityTab: () -> Unit,
+    onOpenSelfEvaluation: () -> Unit
 ) {
-    val selectedWeekNum by atelierVm.selectedWeekNumber.collectAsStateWithLifecycle()
-    val timersMap by atelierVm.timersMap.collectAsStateWithLifecycle()
-    val sm2Map by atelierVm.sm2Map.collectAsStateWithLifecycle()
-    val selfEvalsMap by atelierVm.selfEvaluationsMap.collectAsStateWithLifecycle()
-    val mepSheetsMap by atelierVm.mepSheetsMap.collectAsStateWithLifecycle()
+    val selectedWeekNum by courseVm.selectedWeekNumber.collectAsStateWithLifecycle()
+    val courseProgress by courseVm.courseProgress.collectAsStateWithLifecycle()
+    val timersMap by courseVm.timersMap.collectAsStateWithLifecycle()
+    val sm2Map by courseVm.sm2Map.collectAsStateWithLifecycle()
+    val mepSheetsMap by kitchenVm.mepSheetsMap.collectAsStateWithLifecycle()
     val myPostsState by communityVm.myPostsState.collectAsStateWithLifecycle()
     val narrationState by audioNarrator.state.collectAsStateWithLifecycle()
     val podcastState by podcastPlayer.state.collectAsStateWithLifecycle()
@@ -117,19 +123,19 @@ fun Dashboard24SScreen(
     val timerState = timersMap[selectedWeekNum] ?: StudyTimerEntity(
         weekNumber = selectedWeekNum,
         currentPhaseIndex = 0,
-        remainingSeconds = AtelierViewModel.STUDY_PHASE_DURATIONS_SEC[0],
+        remainingSeconds = CourseViewModel.STUDY_PHASE_DURATIONS_SEC[0],
         isRunning = false
     )
 
     // Keep screen active during 80-min bench study block
     KeepScreenOnEffect(enabled = timerState.isRunning)
 
-    val dueCardsCount = remember(sm2Map) { atelierVm.dueFlashcardsCount() }
+    val dueCardsCount = remember(sm2Map) { courseVm.dueFlashcardsCount() }
     val submittedPhotosCount = when (val st = myPostsState) {
         is StreamUiState.Success -> st.data.size
         else -> 0
     }
-    val completedWeeksCount = selfEvalsMap.size
+    val completedWeeksCount = courseProgress.completedWeeksCount
     val weekRecipes = remember(selectedWeekNum) {
         SwissmilkAndBaseRecipesCatalog.recipesForWeek(selectedWeekNum)
     }
@@ -191,7 +197,7 @@ fun Dashboard24SScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     KpiStatChip(
-                        label = "Semanas Avaliadas",
+                        label = "Semanas Concluídas",
                         value = "$completedWeeksCount / 24",
                         bg = PccGreenBg,
                         fg = PccGreen,
@@ -214,6 +220,25 @@ fun Dashboard24SScreen(
                 }
             }
         }
+
+        // Progressão do aluno: critérios da semana, conclusão formal e entregáveis do ciclo
+        CourseProgressCard(
+            snapshot = courseProgress,
+            focusedWeekNumber = selectedWeekNum,
+            onSelectWeek = { courseVm.selectWeek(it) },
+            onChangeStartDate = { courseVm.setCourseStartDate(it) },
+            onCompleteWeek = { courseVm.completeWeek(it) },
+            onReopenWeek = { courseVm.reopenWeek(it) },
+            onOpenMepSheet = weekRecipes.firstOrNull()?.let { recipe -> { onOpenRecipeKitchen(recipe.id) } },
+            onReviewFlashcards = {
+                courseVm.practiceAxisInSm2(currentWeek.axisId)
+                onOpenTheoryTab()
+            },
+            onOpenSelfEvaluation = onOpenSelfEvaluation,
+            onToggleDeliverable = { cycle, index, done ->
+                courseVm.setCycleDeliverableDone(cycle, index, done)
+            }
+        )
 
         // 4 Cycles Selector (6 weeks per cycle)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -240,7 +265,7 @@ fun Dashboard24SScreen(
                         onClick = {
                             selectedCycle = cycleNum
                             val firstWeekInCycle = (cycleNum - 1) * 6 + 1
-                            atelierVm.selectWeek(firstWeekInCycle)
+                            courseVm.selectWeek(firstWeekInCycle)
                         },
                         label = { Text(label, fontWeight = FontWeight.SemiBold) },
                         colors = FilterChipDefaults.filterChipColors(
@@ -248,7 +273,7 @@ fun Dashboard24SScreen(
                             selectedLabelColor = OnSwissRedContainer
                         ),
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("cycle_chip_$cycleNum")
                     )
                 }
@@ -263,9 +288,9 @@ fun Dashboard24SScreen(
             ) {
                 weeksInCycle.forEach { week ->
                     val isSelected = week.weekNumber == selectedWeekNum
-                    val isDone = selfEvalsMap.containsKey(week.weekNumber)
+                    val isDone = courseProgress.week(week.weekNumber)?.isCompleted == true
                     OutlinedButton(
-                        onClick = { atelierVm.selectWeek(week.weekNumber) },
+                        onClick = { courseVm.selectWeek(week.weekNumber) },
                         border = BorderStroke(
                             width = if (isSelected) 2.dp else 1.dp,
                             color = if (isSelected) SwissRed else MaterialTheme.colorScheme.outline
@@ -275,13 +300,13 @@ fun Dashboard24SScreen(
                             contentColor = if (isSelected) OnSwissRedContainer else MaterialTheme.colorScheme.onSurface
                         ),
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("week_button_${week.weekNumber}")
                     ) {
                         if (isDone) {
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
-                                contentDescription = "Semana avaliada",
+                                contentDescription = "Semana concluída",
                                 tint = PccGreen,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -345,29 +370,30 @@ fun Dashboard24SScreen(
                 weekBrochures.forEachIndexed { idx, brochure ->
                     OutlinedButton(
                         onClick = {
-                            atelierVm.openDidacticLibraryAxis(brochure.axisNumber)
+                            courseVm.openDidacticLibraryAxis(brochure.axisNumber)
                             onOpenTheoryTab()
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag(if (idx == 0) "current_week_brochure_v3_button" else "current_week_brochure_v3_extra_$idx")
                     ) {
                         Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = SwissRed)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Consultar Biblioteca • Eixo ${brochure.axisNumber}: ${brochure.title.take(30)}",
+                            text = "Consultar Biblioteca • Eixo ${brochure.axisNumber}: ${brochure.title}",
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
                 // 80-min Phase Progress
-                val phaseLabel = AtelierViewModel.STUDY_PHASE_LABELS.getOrElse(timerState.currentPhaseIndex) {
-                    AtelierViewModel.STUDY_PHASE_LABELS[0]
+                val phaseLabel = CourseViewModel.STUDY_PHASE_LABELS.getOrElse(timerState.currentPhaseIndex) {
+                    CourseViewModel.STUDY_PHASE_LABELS[0]
                 }
-                val totalPhaseSec = AtelierViewModel.STUDY_PHASE_DURATIONS_SEC.getOrElse(timerState.currentPhaseIndex) { 600 }
+                val totalPhaseSec = CourseViewModel.STUDY_PHASE_DURATIONS_SEC.getOrElse(timerState.currentPhaseIndex) { 600 }
                 val progress = 1f - (timerState.remainingSeconds.toFloat() / totalPhaseSec.coerceAtLeast(1))
 
                 Card(
@@ -410,13 +436,13 @@ fun Dashboard24SScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Button(
-                                onClick = { atelierVm.toggleStudyTimer(currentWeek.weekNumber) },
+                                onClick = { courseVm.toggleStudyTimer(currentWeek.weekNumber) },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (timerState.isRunning) PccAmber else SwissRed
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(56.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("start_study_block_button")
                             ) {
                                 Icon(
@@ -430,9 +456,9 @@ fun Dashboard24SScreen(
                                 )
                             }
                             OutlinedButton(
-                                onClick = { atelierVm.advanceOrResetStudyPhase(currentWeek.weekNumber, resetAll = false) },
+                                onClick = { courseVm.advanceOrResetStudyPhase(currentWeek.weekNumber, resetAll = false) },
                                 modifier = Modifier
-                                    .height(56.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("next_study_phase_button")
                             ) {
                                 Icon(
@@ -441,9 +467,9 @@ fun Dashboard24SScreen(
                                 )
                             }
                             OutlinedButton(
-                                onClick = { atelierVm.advanceOrResetStudyPhase(currentWeek.weekNumber, resetAll = true) },
+                                onClick = { courseVm.advanceOrResetStudyPhase(currentWeek.weekNumber, resetAll = true) },
                                 modifier = Modifier
-                                    .height(56.dp)
+                                    .heightIn(min = 56.dp)
                                     .testTag("reset_study_phase_button")
                             ) {
                                 Icon(
@@ -529,7 +555,7 @@ fun Dashboard24SScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onOpenRecipeKitchen(recipe.id) }
+                            .clickable(onClickLabel = "Abrir receita e Ficha MEP", role = Role.Button) { onOpenRecipeKitchen(recipe.id) }
                             .testTag("dashboard_recipe_${recipe.id}")
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -579,7 +605,7 @@ fun Dashboard24SScreen(
                         onClick = onOpenCommunityTab,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("dashboard_quick_gallery_empty_cta")
                     ) {
                         Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = SwissRed)
@@ -595,17 +621,12 @@ fun Dashboard24SScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         weekQuickPhotos.forEach { (caption, b64) ->
-                            val bmp = remember(b64) {
-                                runCatching {
-                                    val bytes = Base64.decode(b64, Base64.DEFAULT)
-                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                                }.getOrNull()
-                            }
+                            val bmp = rememberBase64Bitmap(b64).value
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                                 modifier = Modifier
                                     .width(136.dp)
-                                    .clickable { onOpenCommunityTab() }
+                                    .clickable(onClickLabel = "Abrir Comunidade", role = Role.Button) { onOpenCommunityTab() }
                             ) {
                                 Column(modifier = Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     if (bmp != null) {
@@ -623,6 +644,7 @@ fun Dashboard24SScreen(
                                         text = caption,
                                         style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -649,8 +671,8 @@ fun Dashboard24SScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
-                            atelierVm.openDidacticLibraryAxis(brochure.axisNumber)
+                        .clickable(onClickLabel = "Abrir na Biblioteca Didática", role = Role.Button) {
+                            courseVm.openDidacticLibraryAxis(brochure.axisNumber)
                             onOpenTheoryTab()
                         }
                         .testTag("brochure_shortcut_${brochure.axisNumber}")
@@ -691,7 +713,7 @@ private fun KpiStatChip(
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = bg),
-        modifier = Modifier.clickable(onClick = onClick)
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick)
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = fg)

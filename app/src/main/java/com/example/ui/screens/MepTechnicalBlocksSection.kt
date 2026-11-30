@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
@@ -124,7 +124,7 @@ fun MepTechnicalBlocksSection(
                         selectedContainerColor = SwissRedContainer,
                         selectedLabelColor = OnSwissRedContainer
                     ),
-                    modifier = Modifier.height(48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
         }
@@ -167,7 +167,7 @@ fun MepTechnicalBlocksSection(
                         selectedContainerColor = SwissRedContainer,
                         selectedLabelColor = OnSwissRedContainer
                     ),
-                    modifier = Modifier.height(48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
         }
@@ -224,7 +224,7 @@ fun MepTechnicalBlocksSection(
                         selectedContainerColor = SwissRedContainer,
                         selectedLabelColor = OnSwissRedContainer
                     ),
-                    modifier = Modifier.height(48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
         }
@@ -265,7 +265,7 @@ fun MepTechnicalBlocksSection(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                 ) {
                     Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 }
@@ -309,7 +309,7 @@ fun MepTechnicalBlocksSection(
                         selectedContainerColor = PccAmberBg,
                         selectedLabelColor = PccAmber
                     ),
-                    modifier = Modifier.height(48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
         }
@@ -379,7 +379,7 @@ fun MepTechnicalBlocksSection(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("mep_score_$score")
                 ) {
                     Text("$score★", fontWeight = FontWeight.Bold)

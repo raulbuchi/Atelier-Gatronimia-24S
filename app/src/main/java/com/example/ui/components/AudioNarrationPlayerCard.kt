@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -194,7 +195,7 @@ fun AudioNarrationPlayerCard(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp)
+                        .heightIn(min = 52.dp)
                         .testTag("audio_play_pause_$sourceId")
                 ) {
                     Icon(
@@ -216,7 +217,7 @@ fun AudioNarrationPlayerCard(
                     OutlinedButton(
                         onClick = onSkipPrevious,
                         modifier = Modifier
-                            .height(52.dp)
+                            .heightIn(min = 52.dp)
                             .testTag("audio_prev_$sourceId")
                     ) {
                         Icon(Icons.Default.SkipPrevious, contentDescription = "Trecho anterior")
@@ -224,7 +225,7 @@ fun AudioNarrationPlayerCard(
                     OutlinedButton(
                         onClick = onSkipNext,
                         modifier = Modifier
-                            .height(52.dp)
+                            .heightIn(min = 52.dp)
                             .testTag("audio_next_$sourceId")
                     ) {
                         Icon(Icons.Default.SkipNext, contentDescription = "Próximo trecho")
@@ -232,7 +233,7 @@ fun AudioNarrationPlayerCard(
                     OutlinedButton(
                         onClick = onStop,
                         modifier = Modifier
-                            .height(52.dp)
+                            .heightIn(min = 52.dp)
                             .testTag("audio_stop_$sourceId")
                     ) {
                         Icon(Icons.Default.Stop, contentDescription = "Parar narração")
@@ -250,7 +251,7 @@ fun AudioNarrationPlayerCard(
                             selected = kotlin.math.abs(narrationState.speechRate - rate) < 0.05f,
                             onClick = { onSelectSpeed(rate) },
                             label = { Text(label, fontFamily = JetBrainsMonoFamily) },
-                            modifier = Modifier.height(40.dp)
+                            modifier = Modifier.heightIn(min = 40.dp)
                         )
                     }
                 }
@@ -261,7 +262,7 @@ fun AudioNarrationPlayerCard(
                     onClick = onSecondaryAction,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("audio_secondary_$sourceId")
                 ) {
                     Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = SwissRed)

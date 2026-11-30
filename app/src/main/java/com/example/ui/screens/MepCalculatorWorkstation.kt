@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -216,7 +216,7 @@ fun MepCalculatorWorkstation(
 
     val shrinkagePct = shrinkageText.replace(',', '.').toDoubleOrNull()?.coerceIn(0.0, 85.0) ?: 12.0
     val targetCmvPct = targetCmvText.replace(',', '.').toDoubleOrNull()?.coerceIn(12.0, 80.0) ?: 28.0
-    val directLaborChf = directLaborText.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 8.5
+    val directLaborBrl = directLaborText.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 8.5
     val actualYieldGrams = actualBenchYieldText.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
     val parsedWeek = weekNumberText.toIntOrNull()?.coerceIn(1, 24) ?: (catalogRecipe?.weekNumber ?: 1)
 
@@ -225,7 +225,7 @@ fun MepCalculatorWorkstation(
         targetServings,
         shrinkagePct,
         targetCmvPct,
-        directLaborChf,
+        directLaborBrl,
         actualYieldGrams,
         editableLines.toList()
     ) {
@@ -234,7 +234,7 @@ fun MepCalculatorWorkstation(
             targetServings = targetServings,
             cookingShrinkagePercent = shrinkagePct,
             targetCmvPercent = targetCmvPct,
-            directLaborPerPortionChf = directLaborChf,
+            directLaborPerPortionBrl = directLaborBrl,
             actualBenchYieldGrams = actualYieldGrams,
             ingredientLines = editableLines.toList()
         )
@@ -254,7 +254,7 @@ fun MepCalculatorWorkstation(
             portionWeightGrams = summary.theoreticalPortionCookedGrams,
             cookingShrinkagePercent = shrinkagePct,
             targetCmvPercent = targetCmvPct,
-            directLaborCost = directLaborChf,
+            directLaborCost = directLaborBrl,
             pccTargetTempC = pccTempC,
             plateTempC = plateTempC,
             allergensCsv = allergensCsv,
@@ -342,7 +342,7 @@ fun MepCalculatorWorkstation(
                     onClick = onCreateCustomSheet,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("create_custom_mep_button")
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
@@ -353,7 +353,7 @@ fun MepCalculatorWorkstation(
                     onClick = onLoadZurcherExample,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("load_zurcher_mep_example")
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null)
@@ -366,7 +366,7 @@ fun MepCalculatorWorkstation(
                 onClick = { showBlankMepGuideDialog = true },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("export_blank_mep_template")
             ) {
                 Icon(Icons.Default.Description, contentDescription = null, tint = InfoBlue)
@@ -392,7 +392,7 @@ fun MepCalculatorWorkstation(
                                 selectedContainerColor = SwissRedContainer,
                                 selectedLabelColor = OnSwissRedContainer
                             ),
-                            modifier = Modifier.height(48.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
@@ -443,14 +443,14 @@ fun MepCalculatorWorkstation(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 KpiMetricTile(
                     label = "CMV / Porção (${"%.0f".format(targetCmvPct)}%)",
-                    value = "R$ ${"%.2f".format(summary.foodCostPerPortionChf)}",
-                    sub = "Lote R$ ${"%.2f".format(summary.totalBatchFoodCostChf)}",
+                    value = "R$ ${"%.2f".format(summary.foodCostPerPortionBrl)}",
+                    sub = "Lote R$ ${"%.2f".format(summary.totalBatchFoodCostBrl)}",
                     modifier = Modifier.weight(1f)
                 )
                 KpiMetricTile(
                     label = "Preço Sugerido",
-                    value = "Cardápio R$ ${"%.2f".format(summary.pricingPerPortion.grossMenuPriceEvpChf)}",
-                    sub = "Líquido R$ ${"%.2f".format(summary.pricingPerPortion.netSellingPriceBvpChf)} (+8%)",
+                    value = "Cardápio R$ ${"%.2f".format(summary.pricingPerPortion.grossMenuPriceEvpBrl)}",
+                    sub = "Líquido R$ ${"%.2f".format(summary.pricingPerPortion.netSellingPriceBvpBrl)} (+8% MWST ref. suíça)",
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -493,7 +493,7 @@ fun MepCalculatorWorkstation(
                         selectedContainerColor = SwissRedContainer,
                         selectedLabelColor = OnSwissRedContainer
                     ),
-                    modifier = Modifier.height(48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
         }
@@ -506,7 +506,7 @@ fun MepCalculatorWorkstation(
             OutlinedButton(
                 onClick = { targetServings = (targetServings - 1).coerceAtLeast(1) },
                 modifier = Modifier
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("mep_servings_minus")
             ) {
                 Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.cd_decrease_servings))
@@ -523,7 +523,7 @@ fun MepCalculatorWorkstation(
             OutlinedButton(
                 onClick = { targetServings = (targetServings + 1).coerceAtMost(200) },
                 modifier = Modifier
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("mep_servings_plus")
             ) {
                 Icon(Icons.Default.Add, contentDescription = stringResource(R.string.cd_increase_servings))
@@ -538,7 +538,7 @@ fun MepCalculatorWorkstation(
                     border = BorderStroke(if (sel) 2.dp else 1.dp, if (sel) SwissRed else MaterialTheme.colorScheme.outline),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("mep_preset_pax_$pax")
                 ) {
                     Text("${pax}p", fontWeight = FontWeight.Bold)
@@ -610,13 +610,13 @@ fun MepCalculatorWorkstation(
                                 val nextUnitIdx = (UNITS_LIST.indexOf(raw.unit) + 1) % UNITS_LIST.size
                                 editableLines[idx] = raw.copy(unit = UNITS_LIST[nextUnitIdx])
                             },
-                            modifier = Modifier.height(48.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text(raw.unit, fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold)
                         }
                         IconButton(
                             onClick = { if (editableLines.size > 1) editableLines.removeAt(idx) },
-                            modifier = Modifier.height(48.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
@@ -658,7 +658,7 @@ fun MepCalculatorWorkstation(
                     ) {
                         TagPill("FC ${"%.2f".format(calcLine.effectiveFc)}", InfoBlueBg, InfoBlue)
                         Text(
-                            text = "PL ${"%.0f".format(calcLine.scaledPl)}${raw.unit} → PB ${"%.0f".format(calcLine.scaledPb)}${raw.unit} • R$ ${"%.2f".format(calcLine.lineCostChf)}",
+                            text = "PL ${"%.0f".format(calcLine.scaledPl)}${raw.unit} → PB ${"%.0f".format(calcLine.scaledPb)}${raw.unit} • R$ ${"%.2f".format(calcLine.lineCostBrl)}",
                             fontFamily = JetBrainsMonoFamily,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold
@@ -687,7 +687,7 @@ fun MepCalculatorWorkstation(
                 },
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("mep_add_ingredient_button")
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
@@ -703,7 +703,7 @@ fun MepCalculatorWorkstation(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.Refresh, contentDescription = null)
                     Spacer(Modifier.width(4.dp))
@@ -782,7 +782,7 @@ fun MepCalculatorWorkstation(
                 colors = ButtonDefaults.buttonColors(containerColor = AtelierCharcoal),
                 modifier = Modifier
                     .weight(1f)
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("save_mep_sheet_button")
             ) {
                 Icon(Icons.Default.Save, contentDescription = null)
@@ -805,7 +805,7 @@ fun MepCalculatorWorkstation(
                 },
                 modifier = Modifier
                     .weight(1f)
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("export_mep_markdown_button")
             ) {
                 Icon(Icons.Default.Share, contentDescription = null)
@@ -824,7 +824,7 @@ fun MepCalculatorWorkstation(
             colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .heightIn(min = 56.dp)
                 .testTag("register_training_photo_button")
         ) {
             Icon(Icons.Default.CameraAlt, contentDescription = null)
@@ -841,7 +841,7 @@ fun MepCalculatorWorkstation(
             colors = ButtonDefaults.buttonColors(containerColor = InfoBlue),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .heightIn(min = 56.dp)
                 .testTag("sos_chef_ai_mep_button")
         ) {
             Icon(Icons.Default.AutoAwesome, contentDescription = null)

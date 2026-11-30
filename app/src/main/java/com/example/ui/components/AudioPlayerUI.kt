@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -813,7 +814,7 @@ private fun AudioPlayerExpandedSheet(
                             selectedLabelColor = OnSwissRedContainer
                         ),
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("audio_sheet_speed_${label.replace(",", "_")}")
                     )
                 }
@@ -824,7 +825,7 @@ private fun AudioPlayerExpandedSheet(
                         border = BorderStroke(1.dp, Slate200.copy(alpha = 0.35f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = PureSurface),
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("audio_sheet_stop_reset")
                     ) {
                         Icon(

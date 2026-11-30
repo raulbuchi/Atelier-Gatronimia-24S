@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -77,6 +78,7 @@ import com.example.data.remote.PortfolioPost
 import com.example.data.remote.PostComment
 import com.example.domain.model.RecipeSpec
 import com.example.ui.components.TagPill
+import com.example.ui.components.rememberBase64Bitmap
 import com.example.ui.theme.InfoBlue
 import com.example.ui.theme.InfoBlueBg
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -168,7 +170,7 @@ fun MuralComunitarioSection(
                 colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("mural_open_publish_dialog_button")
             ) {
                 Icon(Icons.Default.AddAPhoto, contentDescription = null)
@@ -198,7 +200,7 @@ fun MuralComunitarioSection(
                     selectedLabelColor = OnSwissRedContainer
                 ),
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("mural_sort_chip_$modeId")
             )
         }
@@ -211,20 +213,20 @@ fun MuralComunitarioSection(
                 selected = filterCycle == c,
                 onClick = { filterCycle = c },
                 label = { Text(if (c == 0) "Todos Ciclos" else "Ciclo $c") },
-                modifier = Modifier.height(48.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             )
         }
         FilterChip(
             selected = onlySwissmilk,
             onClick = { onlySwissmilk = !onlySwissmilk },
             label = { Text("Clássicos Swissmilk") },
-            modifier = Modifier.height(48.dp)
+            modifier = Modifier.heightIn(min = 48.dp)
         )
         FilterChip(
             selected = onlyChefkoch,
             onClick = { onlyChefkoch = !onlyChefkoch },
             label = { Text("Chefkoch Passo a Passo") },
-            modifier = Modifier.height(48.dp)
+            modifier = Modifier.heightIn(min = 48.dp)
         )
     }
     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -233,7 +235,7 @@ fun MuralComunitarioSection(
                 selected = filterAxis == ax,
                 onClick = { filterAxis = ax },
                 label = { Text(if (ax == 0) "Todos Eixos" else "Eixo $ax") },
-                modifier = Modifier.height(48.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             )
         }
         (listOf(0) + (1..24).toList()).forEach { wk ->
@@ -241,7 +243,7 @@ fun MuralComunitarioSection(
                 selected = filterWeek == wk,
                 onClick = { filterWeek = wk },
                 label = { Text(if (wk == 0) "Todas Sem." else "S${"%02d".format(wk)}", fontFamily = JetBrainsMonoFamily) },
-                modifier = Modifier.height(48.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             )
         }
     }
@@ -251,7 +253,7 @@ fun MuralComunitarioSection(
                 selected = filterMaterial == m,
                 onClick = { filterMaterial = m },
                 label = { Text(formatMuralMaterialTypePtBr(m)) },
-                modifier = Modifier.height(48.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             )
         }
         (listOf("TODOS") + SwissmilkAndBaseRecipesCatalog.availableCantons).forEach { ct ->
@@ -259,7 +261,7 @@ fun MuralComunitarioSection(
                 selected = filterCanton == ct,
                 onClick = { filterCanton = ct },
                 label = { Text(if (ct == "TODOS") "Cantão: Todos" else ct, fontFamily = JetBrainsMonoFamily) },
-                modifier = Modifier.height(48.dp)
+                modifier = Modifier.heightIn(min = 48.dp)
             )
         }
     }
@@ -322,7 +324,10 @@ fun MuralComunitarioSection(
                 }
             }
 
-            filtered.forEach { post ->
+            // Paginação: o Mural fica dentro da rolagem da tela de Comunidade, então renderizamos
+            // os posts em lotes para limitar composição e memória (cada post traz miniatura + avatar).
+            var visibleCount by rememberSaveable(filtered) { mutableIntStateOf(MURAL_PAGE_SIZE) }
+            filtered.take(visibleCount).forEach { post ->
                 val isOwner = post.userId == currentUserId
                 MuralPostCard(
                     post = post,
@@ -336,9 +341,23 @@ fun MuralComunitarioSection(
                     onDelete = { onDeleteOwnPost(post) }
                 )
             }
+            val remaining = filtered.size - visibleCount
+            if (remaining > 0) {
+                OutlinedButton(
+                    onClick = { visibleCount += MURAL_PAGE_SIZE },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("mural_show_more")
+                ) {
+                    Text("Mostrar mais ($remaining restantes)", fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
+
+private const val MURAL_PAGE_SIZE = 10
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -353,12 +372,8 @@ fun MuralPostCard(
     onToggleVisibility: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val thumbBmp = remember(post.thumbnailBase64) {
-        MediaCompressor.decodeBase64ToBitmap(post.thumbnailBase64)
-    }
-    val authorAvatarBmp = remember(post.authorAvatarBase64) {
-        post.authorAvatarBase64?.let { MediaCompressor.decodeBase64ToBitmap(it) }
-    }
+    val thumbBmp = rememberBase64Bitmap(post.thumbnailBase64).value
+    val authorAvatarBmp = rememberBase64Bitmap(post.authorAvatarBase64).value
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -438,7 +453,7 @@ fun MuralPostCard(
                         .fillMaxWidth()
                         .height(220.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { onZoom() }
+                        .clickable(onClickLabel = "Ampliar foto", role = Role.Image) { onZoom() }
                 )
             }
 
@@ -482,7 +497,7 @@ fun MuralPostCard(
                         contentColor = if (isLiked) OnSwissRedContainer else MaterialTheme.colorScheme.onSurface
                     ),
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("mural_like_button_${post.id}")
                 ) {
                     Icon(
@@ -500,7 +515,7 @@ fun MuralPostCard(
                 OutlinedButton(
                     onClick = onComment,
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("mural_comment_button_${post.id}")
                 ) {
                     Icon(
@@ -512,7 +527,7 @@ fun MuralPostCard(
                     Text("${stringResource(R.string.mural_comments_action)} (${post.commentCount})", fontWeight = FontWeight.SemiBold)
                 }
 
-                OutlinedButton(onClick = onShareCard, modifier = Modifier.height(48.dp)) {
+                OutlinedButton(onClick = onShareCard, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(Icons.Default.Share, contentDescription = stringResource(R.string.export_shareable_card))
                     Spacer(Modifier.width(6.dp))
                     Text("Cartão")
@@ -528,7 +543,7 @@ fun MuralPostCard(
                     OutlinedButton(
                         onClick = onToggleVisibility,
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("mural_visibility_button_${post.id}")
                     ) {
                         Icon(
@@ -613,7 +628,7 @@ fun MuralQuickPublishDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                         modifier = Modifier
                             .weight(1.2f)
-                            .height(52.dp)
+                            .heightIn(min = 52.dp)
                             .testTag("mural_quick_camerax_button")
                     ) {
                         Icon(Icons.Default.CameraAlt, contentDescription = null)
@@ -624,7 +639,7 @@ fun MuralQuickPublishDialog(
                         onClick = onPickGalleryPhoto,
                         modifier = Modifier
                             .weight(1f)
-                            .height(52.dp)
+                            .heightIn(min = 52.dp)
                             .testTag("mural_quick_gallery_button")
                     ) {
                         Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
@@ -657,7 +672,7 @@ fun MuralQuickPublishDialog(
                                 caption
                             )
                         },
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = InfoBlue)
                         Spacer(Modifier.width(6.dp))
@@ -689,7 +704,7 @@ fun MuralQuickPublishDialog(
                             selected = weekFilter == wk,
                             onClick = { weekFilter = wk },
                             label = { Text(if (wk == 0) "Todas (45)" else "S${"%02d".format(wk)}", fontFamily = JetBrainsMonoFamily) },
-                            modifier = Modifier.height(44.dp)
+                            modifier = Modifier.heightIn(min = 44.dp)
                         )
                     }
                 }
@@ -699,7 +714,7 @@ fun MuralQuickPublishDialog(
                             selected = selectedRecipeId == rec.id,
                             onClick = { selectedRecipeId = rec.id },
                             label = { Text("S${"%02d".format(rec.weekNumber)} • ${rec.title.take(22)}") },
-                            modifier = Modifier.height(48.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
@@ -710,7 +725,7 @@ fun MuralQuickPublishDialog(
                             selected = materialType == m,
                             onClick = { materialType = m },
                             label = { Text(formatMuralMaterialTypePtBr(m)) },
-                            modifier = Modifier.height(48.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
@@ -747,7 +762,7 @@ fun MuralQuickPublishDialog(
                 enabled = selectedMedia != null && !isPublishing,
                 colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("mural_quick_submit_button")
             ) {
                 Text(
@@ -757,7 +772,7 @@ fun MuralQuickPublishDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) { Text("Cancelar") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") }
         }
     )
 }
@@ -854,7 +869,7 @@ fun MuralCommentsDialog(
                             onClick = { commentDraft = chipText },
                             label = { Text(chipText, style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier
-                                .height(40.dp)
+                                .heightIn(min = 40.dp)
                                 .testTag("mural_quick_comment_chip_$idx")
                         )
                     }
@@ -882,7 +897,7 @@ fun MuralCommentsDialog(
                 enabled = commentDraft.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("mural_send_comment_button")
             ) {
                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
@@ -891,7 +906,7 @@ fun MuralCommentsDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) { Text("Fechar") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Fechar") }
         }
     )
 }
@@ -902,9 +917,8 @@ fun MuralPhotoZoomDialog(
     fullBitmap: Bitmap?,
     onDismiss: () -> Unit
 ) {
-    val bmp = fullBitmap ?: remember(post.thumbnailBase64) {
-        MediaCompressor.decodeBase64ToBitmap(post.thumbnailBase64)
-    }
+    val thumbBmp = rememberBase64Bitmap(if (fullBitmap == null) post.thumbnailBase64 else null).value
+    val bmp = fullBitmap ?: thumbBmp
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(post.recipeTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
@@ -935,7 +949,7 @@ fun MuralPhotoZoomDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) { Text("Fechar") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Fechar") }
         }
     )
 }

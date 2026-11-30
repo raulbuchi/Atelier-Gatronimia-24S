@@ -61,7 +61,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -196,7 +198,7 @@ fun DidacticLibrarySection(
                         selectedLabelColor = OnSwissRedContainer
                     ),
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("didactic_filter_current_week")
                 )
 
@@ -205,14 +207,14 @@ fun DidacticLibrarySection(
                         selected = true,
                         onClick = { focusedSectionId = null },
                         label = { Text("Exibir Todas as Seções do Eixo ${activeAxis.axisNumber}") },
-                        modifier = Modifier.height(48.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
 
                 OutlinedButton(
                     onClick = { showMepGuideModal = true },
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("didactic_open_mep_guide_button")
                 ) {
                     Icon(Icons.Default.Description, contentDescription = null, tint = InfoBlue)
@@ -364,7 +366,7 @@ fun DidacticLibrarySection(
                         selected = focusedSectionId == null,
                         onClick = { focusedSectionId = null },
                         label = { Text("Todas (${activeAxis.sections.size})") },
-                        modifier = Modifier.height(48.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     )
                     activeAxis.sections.forEach { sec ->
                         FilterChip(
@@ -372,7 +374,7 @@ fun DidacticLibrarySection(
                             onClick = { focusedSectionId = if (focusedSectionId == sec.id) null else sec.id },
                             label = { Text("${sec.number} ${sec.title.take(24)}") },
                             modifier = Modifier
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("didactic_section_chip_${sec.id}")
                         )
                     }
@@ -413,7 +415,7 @@ private fun AxisSelectorCard(
         ),
         border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) SwissRed else MaterialTheme.colorScheme.outline),
         modifier = modifier
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .testTag("didactic_axis_card_${axis.axisNumber}")
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -425,12 +427,19 @@ private fun AxisSelectorCard(
                     fontFamily = JetBrainsMonoFamily
                 )
             }
-            Text(axis.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2)
+            Text(
+                axis.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
             Text(
                 text = "Semanas: ${axis.weeksCovered.joinToString(", ") { "S%02d".format(it) }}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -458,7 +467,7 @@ private fun SectionIndexCard(
                     color = if (isSel) SwissRed else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onSelectSection(sec.id) }
+                        .clickable(onClickLabel = "Ir para a seção", role = Role.Button) { onSelectSection(sec.id) }
                         .padding(vertical = 6.dp)
                 )
             }
@@ -542,7 +551,7 @@ private fun AxisReadingPane(
                     fontWeight = FontWeight.SemiBold,
                     color = PccAmber
                 )
-                OutlinedButton(onClick = onDisableWeekFilter, modifier = Modifier.height(48.dp)) {
+                OutlinedButton(onClick = onDisableWeekFilter, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Mostrar todas as ${axis.sections.size} seções deste Eixo")
                 }
             }
@@ -587,7 +596,7 @@ private fun AxisReadingPane(
                                 )
                             },
                             modifier = Modifier
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("didactic_section_audio_${section.id}")
                         ) {
                             Icon(
@@ -620,7 +629,7 @@ private fun AxisReadingPane(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onToggleFlashcards() }
+                    .clickable(onClickLabel = "Mostrar ou ocultar flashcards", role = Role.Button) { onToggleFlashcards() }
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     TagPill("FIXAÇÃO ATIVA • REPETIÇÃO ESPAÇADA", InfoBlueBg, InfoBlue)
@@ -642,7 +651,7 @@ private fun AxisReadingPane(
                 colors = ButtonDefaults.buttonColors(containerColor = SwissRed),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .heightIn(min = 52.dp)
                     .testTag("didactic_practice_sm2_button")
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null)
@@ -682,7 +691,7 @@ private fun AxisReadingPane(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onToggleBibliography() }
+                    .clickable(onClickLabel = "Mostrar ou ocultar bibliografia", role = Role.Button) { onToggleBibliography() }
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = SwissRed)
@@ -854,13 +863,13 @@ fun MepGuideConsultationDialog(onDismiss: () -> Unit) {
                         selected = guideTab == 0,
                         onClick = { guideTab = 0 },
                         label = { Text("Estrutura (8 Blocos)") },
-                        modifier = Modifier.height(44.dp)
+                        modifier = Modifier.heightIn(min = 44.dp)
                     )
                     FilterChip(
                         selected = guideTab == 1,
                         onClick = { guideTab = 1 },
                         label = { Text("Exemplo Zurique (S08)") },
-                        modifier = Modifier.height(44.dp)
+                        modifier = Modifier.heightIn(min = 44.dp)
                     )
                 }
 
@@ -908,7 +917,7 @@ fun MepGuideConsultationDialog(onDismiss: () -> Unit) {
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("close_mep_guide_dialog_button")
             ) {
                 Text("Fechar Consulta", fontWeight = FontWeight.Bold)

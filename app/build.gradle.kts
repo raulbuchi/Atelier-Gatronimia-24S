@@ -11,7 +11,8 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  // Compose BOM 2026.11 exige compilar contra a API 37; targetSdk (comportamento em runtime) segue 36.
+  compileSdk { version = release(37) }
 
   defaultConfig {
     applicationId = "com.aistudio.ateliergastronomia.v4kxmp"
@@ -67,31 +68,38 @@ android {
   testOptions { unitTests { isIncludeAndroidResources = true } }
   androidResources {
     noCompress += listOf("m4a", "mp3", "ogg", "wav")
-  }
-  packaging {
-    resources {
-      excludes += setOf(
-        "*.m4a",
-        "*.mp3",
-        "*.ogg",
-        "*.wav",
-        "*.md",
-        "*.ts",
-        "*.jpg",
-        "brochuras-didaticas-app__1__*.json"
-      )
-    }
+    // `public/assets/aistudio` is the AI Studio upload folder; only the course JSONs and the
+    // podcast audio are used at runtime. Skip specs (.md), web code (.ts), brand JPGs (the app
+    // uses res/drawable-nodpi), source PDFs (brochures are rendered from the JSON) and the
+    // duplicated brochure upload. The first entries are aapt's
+    // defaults, which are replaced once this list is set.
+    ignoreAssetsPatterns += listOf(
+      "!.svn", "!.git", "!.ds_store", "!*.scc", ".*", "<dir>_*", "!CVS", "!thumbs.db",
+      "!picasa.ini", "!*~",
+      "!*.md", "!*.ts", "!*.jpg", "!*.pdf", "!brochuras-didaticas-app__1__*"
+    )
   }
   sourceSets {
     getByName("main") {
-      resources.srcDirs("src/main/resources", "${rootDir}/public/assets/aistudio")
+      // Course content is read through AssetManager (see CourseContent); it must NOT also be a
+      // Java resource folder, otherwise every file (incl. ~67 MB of audio) is packaged twice.
       assets.srcDirs("src/main/assets", "${rootDir}/public/assets/aistudio")
     }
+    // Room schemas exported by KSP are exposed to migration tests. Robolectric unit tests only see
+    // the assets of the variant under test, so they are added to `debug` (never to release).
+    getByName("debug") { assets.directories.add("$projectDir/schemas") }
+    getByName("androidTest") { assets.directories.add("$projectDir/schemas") }
   }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
   }
+}
+
+// Export Room schemas (app/schemas/<db>/<version>.json) so every version bump is reviewed
+// in git and covered by MigrationTestHelper.
+ksp {
+  arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 tasks.withType<Test> {
@@ -134,7 +142,8 @@ dependencies {
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
-  // implementation(libs.androidx.navigation.compose)
+  implementation(libs.androidx.navigation3.runtime)
+  implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
   // implementation(libs.coil.compose)
@@ -149,7 +158,8 @@ dependencies {
   // implementation(libs.androidx.credentials)
   // implementation(libs.androidx.credentials.play.services)
   // implementation(libs.googleid)
-  implementation(libs.firebase.appcheck.recaptcha)
+  implementation(libs.firebase.appcheck.playintegrity)
+  implementation(libs.firebase.config)
   implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
@@ -162,6 +172,7 @@ dependencies {
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)
+  testImplementation(libs.androidx.room.testing)
   testImplementation(libs.firebase.auth)
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
@@ -170,6 +181,7 @@ dependencies {
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   androidTestImplementation(libs.androidx.espresso.core)
   androidTestImplementation(libs.androidx.junit)
+  androidTestImplementation(libs.androidx.room.testing)
   androidTestImplementation(libs.androidx.runner)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
   debugImplementation(libs.androidx.compose.ui.tooling)
